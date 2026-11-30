@@ -70,7 +70,8 @@ service cloud.firestore {
     match /dp_deliveries/{id} {
       allow read: if member();
       allow create: if member() && stamped();
-      allow update: if false;
+      // 材料查驗：管理者與協作者標示已查驗／未查驗（只能改查驗欄位）
+      allow update: if collab() && changedOnly(['inspected', 'inspBy', 'inspByEmail', 'inspAt', 'inspNote']);
       allow delete: if admin();
     }
     match /dp_photos/{id} {

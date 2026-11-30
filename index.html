@@ -658,6 +658,10 @@ async function importCatalog(){const l=catalogMissing(curProj);if(!l.length)retu
   for(const c of l)await save('materials',{...c,id:'mat-'+curProj+'-'+uid(),projectId:curProj,plan:0,created:Date.now()});
   toast(`已建立 ${l.length} 個品項`);render()}
 const arrivedOf=pid=>matsOf(pid).filter(m=>recvOf(m.id)>0);
+/* 材料查驗：每筆進場紀錄預設「未查驗」，管理者／協作者查驗後標示「已查驗」 */
+const uninspOf=pid=>delivsOf(pid).filter(d=>!d.inspected);
+const uninspQty=mid=>S.deliveries.filter(d=>!d.inspected).reduce((s,d)=>s+(d.lines||[]).filter(l=>l.matId===mid).reduce((a,l)=>a+num(l.qty),0),0);
+const inspChip=d=>d.inspected?'<span class="chip ok">已查驗</span>':'<span class="chip warn">未查驗</span>';
 const matsOf=pid=>S.materials.filter(m=>m.projectId===pid).sort((a,b)=>MAT_CATS.indexOf(catOf(a))-MAT_CATS.indexOf(catOf(b))||(a.name||'').localeCompare(b.name||'','zh-Hant')||(a.ord??99)-(b.ord??99)||(a.spec||'').localeCompare(b.spec||'','zh-Hant',{numeric:true}));
 const delivsOf=pid=>S.deliveries.filter(d=>d.projectId===pid).sort((a,b)=>b.at-a.at);
 const recvOf=mid=>S.deliveries.reduce((s,d)=>s+(d.lines||[]).filter(l=>l.matId===mid).reduce((a,l)=>a+num(l.qty),0),0);
@@ -713,7 +717,7 @@ function projSwitch(){
     <div class="pinfo"><div class="cur"><span class="muted" style="font-size:14px">目前標案：</span><b>${esc(cp.name)}</b></div>
     <dl><dt>今日派工</dt><dd class="num">未完成 ${td.filter(t=>progOf(t.id)<100).length} · 已完成 ${td.filter(t=>progOf(t.id)>=100).length}</dd>
     <dt>明日排程</dt><dd class="num">${tm.filter(t=>t.published).length} 項已發布${canDispatch()?` · ${tm.filter(t=>!t.published).length} 草稿`:''}</dd>
-    <dt>材料進場</dt><dd class="num">${delivsOf(curProj).length?`${delivsOf(curProj).length} 筆 · 已進場 ${arrivedOf(curProj).length} 項`:'尚無進場'}</dd></dl></div></div></section>`;
+    <dt>材料進場</dt><dd class="num">${delivsOf(curProj).length?`${delivsOf(curProj).length} 筆 · 未查驗 ${uninspOf(curProj).length} 筆 · 已查驗 ${delivsOf(curProj).length-uninspOf(curProj).length} 筆`:'尚無進場'}</dd></dl></div></div></section>`;
 }
 let curCat=LS.get('curCat')||'task';
 function viewHome(){
@@ -731,11 +735,11 @@ function viewHome(){
     <section><p class="label">功能類別</p><div class="cseg" style="grid-template-columns:repeat(${canDispatch()?3:2},1fr)">
       ${canDispatch()?`<button type="button" data-addon="${today()}"><span class="em">📝</span><span><b>指派工作</b><small>新增派工給人員</small></span></button>`:''}
       <button class="${curCat==='task'?'on':''}" data-cat="task"><span class="em">👷</span><span><b>派工排程</b><small class="num">今日 ${td.length} 項</small></span></button>
-      <button class="${curCat==='mat'?'on':''}" data-cat="mat"><span class="em">📦</span><span><b>材料進場</b><small class="num">${arrivedOf(curProj).length?`已進場 ${arrivedOf(curProj).length} 項`:'尚無進場'}</small></span></button>
+      <button class="${curCat==='mat'?'on':''}" data-cat="mat"><span class="em">📦</span><span><b>材料進場</b><small class="num">${uninspOf(curProj).length?`未查驗 ${uninspOf(curProj).length} 筆`:arrivedOf(curProj).length?`已進場 ${arrivedOf(curProj).length} 項`:'尚無進場'}</small></span></button>
     </div></section>
     ${curCat==='mat'?`<section><p class="label">材料進場 · 作業</p><div class="bigs">
       <label class="big" for="docIn"><b>拍出貨單</b><span>拍照自動辨識<br>品項數量累加</span></label>
-      <button class="big" data-go="mat"><b>進場紀錄</b><span class="num">${delivsOf(curProj).length?`${delivsOf(curProj).length} 筆 · 已進場 ${arrivedOf(curProj).length} 項`:'尚無進場'}<br><small>品項清單 ${mats.length} 項可選取</small></span></button>
+      <button class="big" data-go="mat"><b>進場紀錄</b><span class="num">${delivsOf(curProj).length?`未查驗 ${uninspOf(curProj).length} 筆 · 已查驗 ${delivsOf(curProj).length-uninspOf(curProj).length} 筆`:'尚無進場'}<br><small>品項清單 ${mats.length} 項可選取</small></span></button>
     </div></section>`:`<section><p class="label">派工排程 · 依日期</p><div class="bigs">
       <button class="big" data-go="day/${today()}"><b>今日派工</b><span class="num">${dLabel(today()).replace(/（.*?）$/,'')}<br><span class="dsplit"><i class="ng">未完成 ${td.length-doneToday}</i><i class="ok">已完成 ${doneToday}</i></span></span></button>
       <button class="big" data-go="cal/${today().slice(0,7)}"><b>總排程表</b><span class="num">${today().slice(0,4)}/${+today().slice(5,7)} 月<br>本月 ${monthTasks(curProj,today().slice(0,7)).length} 項 · 明日 ${tmPub} 項</span></button>
@@ -812,7 +816,10 @@ function viewDay(date){
   $('#app').innerHTML=`
     <div class="datebar"><button class="btn" data-go="day/${addDay(date,-1)}">‹ 前一天</button><input type="date" id="dayPick" value="${date}"><button class="btn" data-go="day/${addDay(date,1)}">後一天 ›</button></div>
     ${ln?`<p class="muted" style="margin:0">📣 已於 ${fmtTs(ln.at)} 發布通知（${esc(ln.byName)}）</p>`:''}
-    <div class="list">${list.length?list.map(taskCard).join(''):`<div class="empty">${adm?'這天還沒有派工，按下方「新增派工」開始排程':'這天沒有已發布的派工'}</div>`}</div>
+    ${list.length?(()=>{const un=list.filter(t=>progOf(t.id)<100),ok=list.filter(t=>progOf(t.id)>=100);
+      return `<section><p class="label"><span style="color:var(--ng)">● 未完成（${un.length}）</span></p><div class="list">${un.map(taskCard).join('')||'<div class="empty">全部完成</div>'}</div></section>
+      <section><p class="label"><span style="color:var(--ok)">● 已完成（${ok.length}）</span></p><div class="list">${ok.map(taskCard).join('')||'<div class="empty">尚無完成項目</div>'}</div></section>`})()
+      :`<div class="empty">${adm?'這天還沒有派工，按下方「新增派工」開始排程':'這天沒有已發布的派工'}</div>`}
     ${adm&&date>=today()?`<button class="btn small" id="copyPrev" style="align-self:flex-start">複製前一天派工（未完成項目）</button>`:''}`;
   $('#dayPick').onchange=e=>e.target.value&&go('day/'+e.target.value);
   if(adm){
@@ -1074,7 +1081,7 @@ async function sendReport(){
 
 /* ----- 材料進場 ----- */
 function matRow(m){const r=recvOf(m.id),pc=m.plan?Math.min(100,r/m.plan*100):0;
-  return `<tr data-go="matitem/${m.id}" style="cursor:pointer"><td><b>${esc(m.name)}</b> <span class="muted">${esc(m.spec)}</span>${m.brand?`<div class="muted" style="font-size:12px">${esc(m.brand)}</div>`:''}${m.plan?`<div class="bar ${r>m.plan?'over':''}" style="margin-top:4px"><i style="width:${pc}%"></i></div>`:''}</td><td class="n">${r?fmtN(r)+' '+esc(m.unit):'—'}</td><td class="n">${m.plan?fmtN(m.plan):'—'}</td></tr>`}
+  return `<tr data-go="matitem/${m.id}" style="cursor:pointer"><td><b>${esc(m.name)}</b> <span class="muted">${esc(m.spec)}</span>${m.brand?`<div class="muted" style="font-size:12px">${esc(m.brand)}</div>`:''}${m.plan?`<div class="bar ${r>m.plan?'over':''}" style="margin-top:4px"><i style="width:${pc}%"></i></div>`:''}</td><td class="n">${r?fmtN(r)+' '+esc(m.unit):'—'}${uninspQty(m.id)?`<div style="font-size:11px;color:var(--warn);font-weight:700">未查驗 ${fmtN(uninspQty(m.id))}</div>`:''}</td><td class="n">${m.plan?fmtN(m.plan):'—'}</td></tr>`}
 function viewMat(){
   const mats=matsOf(curProj),dl=delivsOf(curProj),arrived=mats.filter(m=>recvOf(m.id)>0);
   setTop('材料進場',proj(curProj).name,'');
@@ -1083,7 +1090,8 @@ function viewMat(){
     <section><p class="label">已進場材料（${arrived.length}）</p>
     ${arrived.length?`<div class="panel" style="padding:4px 10px"><table class="mtab"><thead><tr><th>品名／規格</th><th style="text-align:right">已進場</th><th style="text-align:right">設計量</th></tr></thead><tbody>${arrived.map(matRow).join('')}</tbody></table></div>`
       :`<div class="empty">目前還沒有材料進場。<br>拍出貨單登錄後，進場的品項和數量會顯示在這裡。</div>`}</section>
-    <section><p class="label">進場紀錄（${dl.length}）</p><div class="list">${dl.slice(0,30).map(delivCard).join('')||'<div class="empty">尚無進場紀錄</div>'}</div></section>
+    <section><p class="label">進場紀錄 · 未查驗（${dl.filter(d=>!d.inspected).length}）</p><div class="list">${dl.filter(d=>!d.inspected).map(delivCard).join('')||`<div class="empty">${dl.length?'全部已查驗':'尚無進場紀錄'}</div>`}</div></section>
+    ${dl.some(d=>d.inspected)?`<section><p class="label">進場紀錄 · 已查驗（${dl.filter(d=>d.inspected).length}）</p><div class="list">${dl.filter(d=>d.inspected).slice(0,30).map(delivCard).join('')}</div></section>`:''}
     <section><details class="panel matlib" ${matOpen.has('__lib')?'open':''} data-mcat="__lib"><summary><b>品項清單</b><span class="muted num">${mats.length} 項 · 登錄進場時從這裡選取</span></summary>
     ${mats.length?`<div class="list" style="margin-top:8px">${MAT_CATS.map(c=>{const l=mats.filter(m=>catOf(m)===c);if(!l.length)return '';const got=l.filter(m=>recvOf(m.id)>0).length;
       return `<details class="panel matcat" style="padding:4px 10px" ${matOpen.has(c)?'open':''} data-mcat="${c}"><summary><b>${esc(c)}</b><span class="muted num">${l.length} 項${got?` · 已進場 ${got} 項`:''}</span></summary>
@@ -1098,7 +1106,7 @@ function viewMat(){
 const matOpen=new Set();
 function delivCard(d){
   const n=(d.lines||[]).length;
-  return `<button class="card" data-go="deliv/${d.id}"><div class="row"><span class="t grow">${esc(d.supplier||'（未填廠商）')}</span>${d._pending?'<span class="chip warn">待上傳</span>':''}<span class="chip ok">${n} 項</span></div>
+  return `<button class="card" data-go="deliv/${d.id}"><div class="row"><span class="t grow">${esc(d.supplier||'（未填廠商）')}</span>${d._pending?'<span class="chip warn">待上傳</span>':''}${inspChip(d)}<span class="chip na">${n} 項</span></div>
     <div class="m"><span class="num">🔒 ${fmtTs(d.at)}</span><span>${esc(d.byName)}</span>${d.docNo?`<span>單號 ${esc(d.docNo)}</span>`:''}</div>
     <div class="m">${(d.lines||[]).slice(0,4).map(l=>`<span>${esc(l.name)} ${fmtN(num(l.qty))}${esc(l.unit||'')}</span>`).join('')}${n>4?'<span>…</span>':''}</div></button>`;
 }
@@ -1115,6 +1123,11 @@ function viewMatItem(id){
   if($('#editMat'))$('#editMat').onclick=()=>openMat(m);
   setBar(`<span class="grow"></span><label class="btn primary" for="docIn">📷 拍出貨單</label>`);
 }
+async function updateDeliv(d,fields){
+  if(!isCollab())return toast('只有管理者或協作者可以標示查驗');
+  Object.assign(d,fields);await IDB.put('deliveries',d);
+  if(Cloud.on)Cloud.col('deliveries').doc(d.id).update(clean(fields)).catch(e=>Cloud.fail(e));
+}
 function viewDeliv(id){
   const d=S.deliveries.find(x=>x.id===id);if(!d)return go('mat');
   setTop('進場紀錄',d.supplier||'','mat');
@@ -1123,11 +1136,18 @@ function viewDeliv(id){
       <div class="muted">${d.supplier?`廠商：${esc(d.supplier)}　`:''}${d.docNo?`單號：${esc(d.docNo)}　`:''}${d.docDate?`出貨日：${esc(d.docDate)}`:''}</div>
       <img class="docimg" data-ph="${d.photo}" data-view="${d.photo}" alt="出貨單" style="margin-top:10px">
     </section>
+    <section class="panel"><div class="row"><b class="grow">材料查驗</b>${inspChip(d)}</div>
+      ${d.inspected?`<div class="muted" style="margin-top:6px">${esc(d.inspBy||'')} 於 ${fmtTs(d.inspAt).slice(0,16)} 標示已查驗${d.inspNote?`<br>備註：${esc(d.inspNote)}`:''}</div>`:`<div class="muted" style="margin-top:6px">尚未查驗。查驗完成後由管理者或協作者標示。</div>`}
+      ${isCollab()?`<div class="row" style="margin-top:8px">${d.inspected?'<button class="btn small" id="uninsp">改回未查驗</button>':'<button class="btn small ok" id="doInsp">✅ 標示為已查驗</button>'}</div>`:''}
+    </section>
     <section class="panel" style="padding:4px 10px"><table class="mtab"><thead><tr><th>品項</th><th style="text-align:right">數量</th></tr></thead><tbody>
       ${(d.lines||[]).map(l=>`<tr ${S.materials.some(m=>m.id===l.matId)?`data-go="matitem/${l.matId}" style="cursor:pointer"`:''}><td>${esc(l.name)}</td><td class="n">${fmtN(num(l.qty))} ${esc(l.unit||'')}</td></tr>`).join('')}</tbody></table></section>
     ${isAdmin()?'<button class="btn danger small" id="delDeliv" style="align-self:flex-start">刪除此筆（登錄錯誤時）</button>':''}`;
   hydratePhotos();
   if($('#delDeliv'))$('#delDeliv').onclick=async()=>{if(!confirm('刪除這筆進場紀錄？已進場數量會一併扣除。'))return;await removeDoc('deliveries',d.id);toast('已刪除');go('mat')};
+  if($('#doInsp'))$('#doInsp').onclick=async()=>{const note=prompt('標示為已查驗。備註（選填，例：查驗表編號、合格）：','');if(note===null)return;const m=me();
+    await updateDeliv(d,{inspected:true,inspBy:m.name,inspByEmail:m.email||'',inspAt:Date.now(),inspNote:note.trim()});toast('已標示為已查驗');render()};
+  if($('#uninsp'))$('#uninsp').onclick=async()=>{if(!confirm('改回未查驗？'))return;await updateDeliv(d,{inspected:false});toast('已改回未查驗');render()};
   setBar('');
 }
 let editMat=null;
