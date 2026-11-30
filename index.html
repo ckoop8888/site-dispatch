@@ -297,7 +297,10 @@ dialog::backdrop{background:rgba(10,20,28,.55)}
     <label class="field"><span>日期</span><input type="date" name="date" required></label>
     <label class="field"><span>樓層</span><select name="floor" required></select></label>
   </div>
-  <label class="field"><span>區域／位置（選填）</span><input type="text" name="area" placeholder="例：病房區、A~B / 3~5、頂板"></label>
+  <div class="fields">
+    <div class="field"><span>空間（選填）</span><select id="spSel"></select><input type="text" id="spTxt" placeholder="輸入空間名稱（例：病房區、頂板）" style="margin-top:6px" hidden></div>
+    <label class="field"><span>位置／軸線（選空間自動帶入）</span><input type="text" name="pos" id="posIn" placeholder="例：2~3 / B~C"></label>
+  </div>
   <div class="fields">
     <div class="field"><span>系統</span><div id="tSysBox"></div></div>
     <div class="field"><span>負責人員（先選系統，可複選）</span><div class="msel" id="tStaffSel"><button type="button" id="tStaffBtn"></button><div class="opts" id="tStaffOpts" hidden></div></div></div>
@@ -399,6 +402,7 @@ dialog::backdrop{background:rgba(10,20,28,.55)}
   <div class="box" id="notiBox"></div>
   <div class="box" id="cloudBox"></div>
   <div class="box" id="memberBox" hidden></div>
+  <div class="box" id="roomBox" hidden></div>
   <div class="acts"><button class="btn primary" type="button" id="setClose">完成</button></div>
 </div></dialog>
 
@@ -534,6 +538,7 @@ const Cloud={
     try{await this.fs.collection('dp_admin').doc('ping').get({source:'server'});this.admin=true;LS.set('dpAdmin_'+u.email,'1')}
     catch(e){this.admin=e.code==='unavailable'?LS.get('dpAdmin_'+u.email)==='1':false}
     const err=e=>this.set('error',e.code==='permission-denied'?`此帳號（${u.email}）尚未加入，請管理者在「設定 → 人員名單」加入您的 email`:(e.message||e.code));
+    this.unsub.push(this.fs.collection('dp_meta').doc('rooms').onSnapshot(d=>{if(d.exists){try{setRooms(JSON.parse(d.data().json));LS.set('dpRooms',d.data().json)}catch(e){}}},()=>{}));
     for(const c of COLS)this.unsub.push(this.col(c).onSnapshot({includeMetadataChanges:true},s=>this.apply(c,s),c==='staff'?e=>{this.staffDenied=e.code==='permission-denied';if(!this.staffDenied)err(e)}:err));
     render();
   },
@@ -588,7 +593,40 @@ function checkNotices(){
 }
 
 /* ================= 資料查詢 ================= */
-const tasksOf=(pid,date)=>S.tasks.filter(t=>t.projectId===pid&&t.date===date&&(t.published||isAdmin())).sort((a,b)=>(a.loc||'').localeCompare(b.loc||'','zh-Hant')||(a.created||0)-(b.created||0));
+/* 自動發布：派工日前一天 17:00 起，草稿自動視為已發布（現場人員可見）；
+   有管理者裝置開著 APP 時會正式寫入「已發布」並通知全員 */
+const AUTO_PUB_HOUR=17,NL=String.fromCharCode(10);
+const autoDueAt=date=>{const d=new Date(date+'T00:00:00');d.setDate(d.getDate()-1);d.setHours(AUTO_PUB_HOUR,0,0,0);return d.getTime()};
+const autoDue=date=>!!date&&Date.now()>=autoDueAt(date);
+const taskVisible=t=>t.published||isAdmin()||autoDue(t.date);
+let autoBusy=false;
+async function autoPublish(){
+  if(autoBusy||!isAdmin()||(Cloud.on&&Cloud.state!=='synced'))return; // 雲端資料同步完成才執行，避免重複發布autoBusy=true;
+  try{
+    const due=S.tasks.filter(t=>!t.published&&t.date>=today()&&autoDue(t.date)),groups={};
+    for(const t of due)(groups[t.projectId+'|'+t.date]=groups[t.projectId+'|'+t.date]||[]).push(t);
+    for(const k of Object.keys(groups)){const [pid,date]=k.split('|');
+      for(const t of groups[k]){t.published=true;t.pubAt=Date.now();t.autoPub=true;await save('tasks',t)}
+      const nid='auto-'+pid+'-'+date;if(S.notices.some(n=>n.id===nid))continue;
+      const all=S.tasks.filter(t=>t.projectId===pid&&t.date===date&&t.published),pj=proj(pid);
+      await save('notices',{id:nid,projectId:pid,date,at:Date.now(),byName:'系統自動發布',
+        title:`排程發布｜${pj.short||pj.name} ${dLabel(date).replace(/（.*?）$/,'')}`,
+        body:all.slice(0,6).map(t=>`${t.loc} ${String(t.work).split(NL)[0]}（${t.crew}）`).join(NL)+(all.length>6?`${NL}…共 ${all.length} 項`:'')});
+      toast(`已自動發布 ${pj.short||''} ${dLabel(date)} 排程`);
+    }
+    if(due.length)render();
+  }finally{autoBusy=false}
+}
+/* 現場人員裝置：17:00 若還沒收到發布通知，本機自己提醒一次 */
+function localPlanReminder(){
+  if(isAdmin())return;const d=tomorrow();if(!autoDue(d))return;
+  const k='planRemind_'+curProj+'_'+d;if(LS.get(k))return;
+  const n=S.tasks.filter(t=>t.projectId===curProj&&t.date===d).length;if(!n)return;
+  if(lastNoticeOf(curProj,d)){LS.set(k,'1');return}
+  LS.set(k,'1');notify(`明日排程｜${proj(curProj).short||proj(curProj).name}`,`明天共 ${n} 項派工，請打開 APP 查看`,'dp-plan-'+d);
+}
+setInterval(()=>{autoPublish();localPlanReminder()},60000);
+const tasksOf=(pid,date)=>S.tasks.filter(t=>t.projectId===pid&&t.date===date&&taskVisible(t)).sort((a,b)=>(a.loc||'').localeCompare(b.loc||'','zh-Hant')||(a.created||0)-(b.created||0));
 const reportsOf=tid=>S.reports.filter(r=>r.taskId===tid).sort((a,b)=>b.at-a.at);
 const lastRep=tid=>reportsOf(tid)[0];
 const progOf=tid=>{const r=lastRep(tid);return r?r.progress:0};
@@ -646,13 +684,14 @@ function drawTabs(r,a){
 function render(){
   const h=decodeURIComponent(location.hash.slice(1));
   const [r,a]=[h.split('/')[0],h.split('/').slice(1).join('/')];
-  if(r!=='report')clearInterval(render.clk);
+  if(r!=='report'&&r!=='redit')clearInterval(render.clk);
   if(r==='cal')calOrigin=h;else if(!['day','task','report'].includes(r))calOrigin=null;  // 記住是從總排程表進來的
   drawTabs(r,a);
   if(r==='day')return viewDay(a||today());
   if(r==='cal')return viewCal(a||today().slice(0,7));
   if(r==='task')return viewTask(a);
   if(r==='report')return viewReport(a);
+  if(r==='redit'){const rp=S.reports.find(x=>x.id===a);if(!rp||!canFix(rp)){toast('此回報已上鎖');return go(rp?'task/'+rp.taskId:'')}return viewReport(rp.taskId,rp)}
   if(r==='mat')return viewMat();
   if(r==='staff')return viewStaff();
   if(r==='matitem')return viewMatItem(a);
@@ -661,12 +700,12 @@ function render(){
 }
 /* 資料更新時：正在填寫回報就不重畫，以免打斷 */
 let rTimer=null;
-function onData(c){if(c==='notices')checkNotices();clearTimeout(rTimer);rTimer=setTimeout(()=>{if(!location.hash.startsWith('#report/'))render()},150)}
+function onData(c){if(c==='notices')checkNotices();if(c==='tasks'||c==='notices'){clearTimeout(onData.ap);onData.ap=setTimeout(()=>{autoPublish();localPlanReminder()},2500)}clearTimeout(rTimer);rTimer=setTimeout(()=>{if(!/^#(report|redit)\//.test(location.hash))render()},150)}
 
 function projSwitch(){
   const cp=proj(curProj),td=tasksOf(curProj,today()),tm=tasksOf(curProj,tomorrow());
   return `<section><div class="lhead"><p class="label">標案</p></div><div class="ppanel"><div class="pswitch">${projects().map(p=>{
-    const n=S.tasks.filter(t=>t.projectId===p.id&&t.date===today()&&(t.published||isAdmin())).length;
+    const n=S.tasks.filter(t=>t.projectId===p.id&&t.date===today()&&taskVisible(t)).length;
     return `<button class="pbtn ${p.id===curProj?'on':''}" data-proj="${p.id}">${PROJ_ICON[p.id]||'<span class="pemoji">🏗️</span>'}<span><b>${esc(p.name)}</b><span class="num">今日 ${n} 項派工</span></span></button>`}).join('')}</div>
     <div class="pinfo"><div class="cur"><span class="muted" style="font-size:14px">目前標案：</span><b>${esc(cp.name)}</b></div>
     <dl><dt>今日派工</dt><dd class="num">未完成 ${td.filter(t=>progOf(t.id)<100).length} · 已完成 ${td.filter(t=>progOf(t.id)>=100).length}</dd>
@@ -687,9 +726,9 @@ function viewHome(){
     ${tn?`<button class="notice info" data-go="day/${tomorrow()}">📣 明日排程已發布（${fmtTs(tn.at).slice(5,16)}）· ${tmPub} 項 ›</button>`:''}
     ${projSwitch()}
     <section><p class="label">功能類別</p><div class="cseg" style="grid-template-columns:repeat(${isAdmin()?3:2},1fr)">
+      ${isAdmin()?`<button type="button" data-addon="${today()}"><span class="em">📝</span><span><b>指派工作</b><small>新增派工給人員</small></span></button>`:''}
       <button class="${curCat==='task'?'on':''}" data-cat="task"><span class="em">👷</span><span><b>派工排程</b><small class="num">今日 ${td.length} 項</small></span></button>
       <button class="${curCat==='mat'?'on':''}" data-cat="mat"><span class="em">📦</span><span><b>材料進場</b><small class="num">${mats.length} 品項</small></span></button>
-      ${isAdmin()?`<button type="button" data-addon="${today()}"><span class="em">📝</span><span><b>指派工作</b><small>新增派工給人員</small></span></button>`:''}
     </div></section>
     ${curCat==='mat'?`<section><p class="label">材料進場 · 作業</p><div class="bigs">
       <label class="big" for="docIn"><b>拍出貨單</b><span>拍照自動辨識<br>品項數量累加</span></label>
@@ -715,7 +754,7 @@ function taskCard(t){
 const SYS_AB={'電氣':'電','空調':'空','給排水':'水','弱電':'弱','消防':'消','其他':'他'};
 const floorOf=t=>{const loc=String(t.loc||'');const m=[...(FLOORS[t.projectId]||[])].sort((a,b)=>b.length-a.length).find(x=>loc===x||loc.startsWith(x+' ')||loc.startsWith(x));return m||loc.split(/\s/)[0]||''};
 const floorCmp=(a,b)=>{const fl=FLOORS[curProj]||[];const ia=fl.indexOf(a),ib=fl.indexOf(b);return (ia<0?99:ia)-(ib<0?99:ib)||a.localeCompare(b)};
-const monthTasks=(pid,ym)=>S.tasks.filter(t=>t.projectId===pid&&String(t.date||'').startsWith(ym)&&(t.published||isAdmin()));
+const monthTasks=(pid,ym)=>S.tasks.filter(t=>t.projectId===pid&&String(t.date||'').startsWith(ym)&&taskVisible(t));
 const addMonth=(ym,n)=>{const d=new Date(+ym.slice(0,4),+ym.slice(5,7)-1+n,1);return `${d.getFullYear()}-${pad(d.getMonth()+1)}`};
 let calOrigin=null,calSel=null,calSys=LS.get('calSys')||'';
 function dayState(list,date){
@@ -773,7 +812,7 @@ function viewDay(date){
   $('#dayPick').onchange=e=>e.target.value&&go('day/'+e.target.value);
   if(adm){
     const n=drafts.length,canPub=n||changed;
-    setBar(`<button class="btn" id="addTask">＋ 新增派工</button><span class="grow"></span>${canPub?`<button class="btn primary" id="pubBtn">📣 ${n?`發布 ${n} 項並通知全員`:'排程異動，再次通知'}</button>`:list.length?'<span class="muted">已全部發布</span>':''}`);
+    setBar(`<button class="btn" id="addTask">＋ 新增派工</button><span class="grow">${n&&!autoDue(date)?`<span class="muted" style="font-size:12px">未發布的草稿將於 ${dLabel(addDay(date,-1)).replace(/（.*?）$/,'')} 17:00 自動發布</span>`:''}</span>${canPub?`<button class="btn primary" id="pubBtn">📣 ${n?`發布 ${n} 項並通知全員`:'排程異動，再次通知'}</button>`:list.length?'<span class="muted">已全部發布</span>':''}`);
     $('#addTask').onclick=()=>openTask(null,date);
     if($('#pubBtn'))$('#pubBtn').onclick=()=>publish(date);
     if($('#copyPrev'))$('#copyPrev').onclick=()=>copyPrev(date);
@@ -782,7 +821,7 @@ function viewDay(date){
 async function copyPrev(date){
   const prev=S.tasks.filter(t=>t.projectId===curProj&&t.date===addDay(date,-1)&&progOf(t.id)<100);
   if(!prev.length)return toast('前一天沒有未完成的派工');
-  for(const t of prev)await save('tasks',{id:uid(),projectId:curProj,date,loc:t.loc,work:t.work,crew:t.crew,sys:t.sys,staff:t.staff,extra:t.extra,headsTw:t.headsTw,headsFw:t.headsFw,heads:t.heads,note:t.note,published:false,created:Date.now(),from:t.id});
+  for(const t of prev)await save('tasks',{id:uid(),projectId:curProj,date,loc:t.loc,floor:t.floor,space:t.space,pos:t.pos,work:t.work,crew:t.crew,sys:t.sys,staff:t.staff,extra:t.extra,headsTw:t.headsTw,headsFw:t.headsFw,heads:t.heads,note:t.note,published:false,created:Date.now(),from:t.id});
   toast(`已複製 ${prev.length} 項（草稿）`);render();
 }
 function planText(date){
@@ -812,7 +851,8 @@ let editTask=null;
 function openTask(t,date){
   editTask=t;const f=$('#taskForm');
   $('#taskDlgT').textContent=t?'編輯派工':'新增派工';
-  f.date.value=t?t.date:date;{const fl=FLOORS[curProj]||[];const m=t&&fl.find(x=>t.loc===x||String(t.loc||'').startsWith(x+' '));f.floor.innerHTML='<option value="">請選擇樓層</option>'+[...fl,'全區','其他'].map(x=>`<option>${x}</option>`).join('');f.floor.value=t?(m||(t.loc?'其他':'')):'';f.area.value=t?(m?t.loc.slice(m.length).trim():t.loc||''):''}f.work.value=t?t.work:'';f.headsTw.value=t?(t.headsTw!=null?(t.headsTw||''):(t.heads||'')):'';f.headsFw.value=t&&t.headsFw||'';f.note.value=t?t.note||'':'';
+  f.date.value=t?t.date:date;{const fl=FLOORS[curProj]||[];const m=t&&fl.find(x=>t.loc===x||String(t.loc||'').startsWith(x+' '));f.floor.innerHTML='<option value="">請選擇樓層</option>'+[...fl,'全區','其他'].map(x=>`<option>${x}</option>`).join('');f.floor.value=t?(t.floor||m||(t.loc?'其他':'')):'';
+    const sp=t?(t.floor!=null?t.space||'':(m?t.loc.slice(m.length).trim():t.loc||'')):'';f.pos.value=t?t.pos||'':'';posAuto=false;drawSpace(sp)}f.work.value=t?t.work:'';f.headsTw.value=t?(t.headsTw!=null?(t.headsTw||''):(t.heads||'')):'';f.headsFw.value=t&&t.headsFw||'';f.note.value=t?t.note||'':'';
   const hasRep=t&&reportsOf(t.id).length;$('#taskDel').hidden=!t||hasRep;
   const crews=[...new Set([...S.tasks.map(x=>x.extra),...S.members.map(x=>[x.crew,x.name].filter(Boolean).join(' '))].filter(Boolean))];
   $('#crewList').innerHTML=crews.map(c=>`<option value="${esc(c)}">`).join('');
@@ -821,6 +861,35 @@ function openTask(t,date){
   $('#taskDlg').showModal();
 }
 let tSys='',tStaff=[];
+/* ----- 空間下拉（比照查驗 APP）：空間資料由管理者上傳到雲端，不放在公開程式碼 ----- */
+let ROOMS={dorm:{},med2:{}},posAuto=false;
+function setRooms(o){if(o&&(o.dorm||o.med2))ROOMS={dorm:o.dorm||{},med2:o.med2||{}}}
+try{const c=LS.get('dpRooms');if(c)setRooms(JSON.parse(c))}catch(e){}
+const roomsSummary=()=>{const a=Object.keys(ROOMS.med2).length,b=Object.keys(ROOMS.dorm).length;return a||b?`二期 ${a} 層、職務宿舍 ${b} 層`:'尚未載入'};
+/* 回傳 [{name,code,pos}]；二期：[名稱,編號,軸1,軸2,軸A,軸B]；宿舍：{名稱: "2~3 / B~C"} */
+function roomsFor(pid,fl){
+  if(pid==='p-nycuh-med2')return (ROOMS.med2[fl]||[]).map(r=>({name:r[0],code:r[1]||'',pos:r[2]?`${r[2]}~${r[3]} / ${r[4]}~${r[5]}`:''}));
+  if(pid==='p-nycuh-dorm')return Object.entries(ROOMS.dorm[fl]||{}).map(([k,v])=>({name:k,code:'',pos:v})).sort((a,b)=>a.name.localeCompare(b.name,'zh-Hant',{numeric:true}));
+  return [];
+}
+const SP_OTHER='其他（自行新增）';
+function drawSpace(val){
+  const f=$('#taskForm'),sel=$('#spSel'),txt=$('#spTxt'),fl=f.floor.value,rooms=roomsFor(curProj,fl);
+  if(val===undefined)val=sel.value===SP_OTHER?txt.value.trim():sel.value;
+  const names=new Set(rooms.map(r=>r.name)),used={};
+  for(const t of S.tasks)if(t.projectId===curProj&&t.floor===fl&&t.space&&!names.has(t.space))used[t.space]=(used[t.space]||0)+1;
+  const custom=Object.keys(used).sort((a,b)=>used[b]-used[a]).slice(0,20),known=!val||names.has(val)||custom.includes(val);
+  sel.innerHTML=`<option value="">${rooms.length?'請選擇空間（不指定＝整層）':'不指定空間'}</option>`
+    +rooms.map(r=>`<option value="${esc(r.name)}" ${r.name===val?'selected':''}>${esc(r.name)}${r.code&&!r.name.includes(r.code)?'　'+esc(r.code):''}</option>`).join('')
+    +(custom.length?`<optgroup label="自行新增過">${custom.map(x=>`<option ${x===val?'selected':''}>${esc(x)}</option>`).join('')}</optgroup>`:'')
+    +`<option ${!known?'selected':''}>${SP_OTHER}</option>`;
+  const other=sel.value===SP_OTHER;txt.hidden=!other;if(other&&!known)txt.value=val;
+}
+function autoPos(){const f=$('#taskForm'),r=roomsFor(curProj,f.floor.value).find(x=>x.name===$('#spSel').value);
+  if(r&&r.pos){if(!f.pos.value||posAuto){f.pos.value=r.pos;posAuto=true}}else if(posAuto){f.pos.value='';posAuto=false}}
+$('#taskForm').floor.addEventListener('change',()=>{drawSpace();autoPos()});
+$('#spSel').addEventListener('change',()=>{const o=$('#spSel').value===SP_OTHER;$('#spTxt').hidden=!o;if(o){$('#spTxt').value='';$('#spTxt').focus()}autoPos()});
+$('#posIn').addEventListener('input',()=>{posAuto=false});
 /* 工作項目下拉：各系統預設項目＋曾經自行新增過的項目（從既有派工帶出，所有裝置同步） */
 const WORK_PRESETS={'電氣':['拉線','線槽安裝','預埋管配管'],'弱電':['拉線','線槽安裝','預埋管配管'],'消防':['拉線','配管'],'空調':['拉線','配管'],'給排水':['預埋管','吊管','試水']};
 const WORK_OTHER='其他（自行新增）';
@@ -855,7 +924,8 @@ $('#taskForm').addEventListener('submit',async e=>{
   const names=tStaff.map(id=>S.staff.find(x=>x.id===id)).filter(Boolean).map(x=>x.name).join('、');
   const tw=+f.headsTw.value||0,fw=+f.headsFw.value||0;
   const t=editTask||{id:uid(),projectId:curProj,published:false,created:Date.now()};
-  Object.assign(t,{date:f.date.value,loc:[f.floor.value==='其他'?'':f.floor.value,f.area.value.trim()].filter(Boolean).join(' ')||'其他',work,crew:[tSys,names,extra].filter(Boolean).join(' '),sys:tSys,staff:[...tStaff],extra,headsTw:tw,headsFw:fw,heads:tw+fw,note:f.note.value.trim()});
+  const space=$('#spSel').value===SP_OTHER?$('#spTxt').value.trim():$('#spSel').value,pos=f.pos.value.trim();
+  Object.assign(t,{date:f.date.value,floor:f.floor.value,space,pos,loc:[f.floor.value==='其他'?'':f.floor.value,space,pos?`(${pos})`:''].filter(Boolean).join(' ')||'其他',work,crew:[tSys,names,extra].filter(Boolean).join(' '),sys:tSys,staff:[...tStaff],extra,headsTw:tw,headsFw:fw,heads:tw+fw,note:f.note.value.trim()});
   await save('tasks',t);toast(t.published?'已儲存（記得按「再次通知」）':'已儲存為草稿');
   if(location.hash.startsWith('#cal/')){calSel=t.date;if(location.hash==='#cal/'+t.date.slice(0,7))render();else go('cal/'+t.date.slice(0,7))}
   else if(location.hash==='#day/'+t.date||location.hash==='#task/'+t.id)render();else go('day/'+t.date);
@@ -882,28 +952,51 @@ function viewTask(id){
   hydratePhotos();
   setBar(t.published?`<span class="grow">拍照回報今天的施工進度</span><button class="btn primary" data-go="report/${t.id}">📷 新增進度回報</button>`:'<span class="grow">草稿尚未發布，發布後才能回報</span>');
 }
+/* ----- 回報鎖定：送出即鎖定；管理者／協作者可解鎖，回報人修正後自動重新上鎖（修正前內容保留在紀錄） ----- */
+const myMember=()=>Cloud.on&&Cloud.user?S.members.find(m=>m.id===String(Cloud.user.email).toLowerCase()):null;
+const isCollab=()=>isAdmin()||((myMember()||{}).role==='collab');
+const isMine=r=>Cloud.on?r.byEmail===(Cloud.user&&Cloud.user.email):r.byName===me().name;
+const canFix=r=>!!r.unlocked&&(isMine(r)||isCollab());
+async function updateReport(r,fields){
+  Object.assign(r,fields);const i=S.reports.findIndex(x=>x.id===r.id);if(i>=0)S.reports[i]=r;await IDB.put('reports',r);
+  if(Cloud.on)Cloud.col('reports').doc(r.id).update(clean(fields)).catch(e=>Cloud.fail(e));
+}
+async function unlockRep(r){
+  const why=prompt('解鎖讓回報人修正。\n解鎖原因（選填）：','');if(why===null)return;
+  const m=me();await updateReport(r,{unlocked:true,unlockBy:m.name,unlockByEmail:m.email||'',unlockAt:Date.now(),unlockReason:why.trim()});toast('已解鎖，回報人可修正');render();
+}
+async function relockRep(r){if(!confirm('重新上鎖（不修正）？'))return;await updateReport(r,{unlocked:false});toast('已重新上鎖');render()}
 function repCard(r){
-  const late=r.serverAt&&Math.abs(r.serverAt-r.at)>30*60000;
+  const late=r.serverAt&&Math.abs(r.serverAt-r.at)>30*60000,ed=r.edits||[];
   return `<article class="rep ${r.issue?'issue':''}">
-    <div class="when">🔒 ${fmtTs(r.at)} <span class="lock">${esc(r.byName)}</span>${r._pending?'<span class="chip warn">待上傳</span>':''}${late?`<span class="chip warn" title="離線時填寫，連線後才上傳">離線補傳 · 上傳 ${fmtTs(r.serverAt).slice(5,16)}</span>`:''}</div>
+    <div class="when">${r.unlocked?'🔓':'🔒'} ${fmtTs(r.at)} <span class="lock">${esc(r.byName)}</span>${r._pending?'<span class="chip warn">待上傳</span>':''}${late?`<span class="chip warn" title="離線時填寫，連線後才上傳">離線補傳 · 上傳 ${fmtTs(r.serverAt).slice(5,16)}</span>`:''}${ed.length?`<span class="chip na">已修正 ${ed.length} 次</span>`:''}</div>
+    ${r.unlocked?`<div class="chip warn" style="white-space:normal">🔓 ${esc(r.unlockBy||'')} 於 ${fmtTs(r.unlockAt).slice(5,16)} 解鎖${r.unlockReason?`：${esc(r.unlockReason)}`:''}，等待修正</div>`:''}
+    ${r.unlocked||isCollab()?`<div class="row">${canFix(r)?`<button class="btn small primary" data-go="redit/${r.id}">✏️ 修正回報</button>`:''}${isCollab()?(r.unlocked?`<button class="btn small" data-relock="${r.id}">重新上鎖</button>`:`<button class="btn small" data-unlock="${r.id}">🔓 解鎖修正</button>`):''}</div>`:''}
     <div class="row"><div class="grow"><div class="bar" style="margin:0"><i style="width:${r.progress}%"></i></div></div><b class="num">${r.progress}%</b>${r.heads?`<span class="muted">· ${r.heads} 人</span>`:''}</div>
     ${r.note?`<div style="white-space:pre-wrap">${esc(r.note)}</div>`:''}
     ${r.issue?`<div class="chip ng" style="white-space:normal">⚠ 異常：${esc(r.issue)}</div>`:''}
     <div class="phstrip">${(r.photos||[]).map(p=>`<button class="pht" data-view="${p}"><img data-ph="${p}" alt="回報照片"></button>`).join('')}</div>
+    ${ed.length?`<details><summary class="muted">修正紀錄（${ed.length}）</summary><div class="list" style="margin-top:6px">${ed.slice().reverse().map(x=>`<div class="muted" style="font-size:13px;border-left:3px solid var(--line);padding-left:8px">
+      ${fmtTs(x.at)} ${esc(x.by)} 修正${x.unlockBy?`（${esc(x.unlockBy)} 解鎖${x.unlockReason?'：'+esc(x.unlockReason):''}）`:''}<br>修正前：進度 ${x.prev.progress}%${x.prev.heads?` · ${x.prev.heads} 人`:''} · 照片 ${(x.prev.photos||[]).length} 張${x.prev.note?`<br>說明：${esc(x.prev.note)}`:''}${x.prev.issue?`<br>異常：${esc(x.prev.issue)}`:''}</div>`).join('')}</div></details>`:''}
   </article>`;
 }
 
 /* ----- 新增進度回報 ----- */
-function viewReport(tid){
+function viewReport(tid,rep){
   const t=S.tasks.find(x=>x.id===tid);if(!t)return go('');
-  if(!draft||draft.taskId!==tid)draft={taskId:tid,photos:[],progress:progOf(tid),heads:t.heads||'',note:'',issue:''};
-  setTop('進度回報',t.loc+'｜'+t.work.split('\n')[0],'task/'+tid);
+  if(rep){if(!draft||draft.editId!==rep.id)draft={taskId:tid,editId:rep.id,photos:(rep.photos||[]).map(id=>({id,old:true})),progress:rep.progress,heads:rep.heads||'',note:rep.note||'',issue:rep.issue||''}}
+  else if(!draft||draft.taskId!==tid||draft.editId)draft={taskId:tid,photos:[],progress:progOf(tid),heads:t.heads||'',note:'',issue:''};
+  setTop(rep?'修正回報':'進度回報',t.loc+'｜'+t.work.split('\n')[0],'task/'+tid);
   $('#app').innerHTML=`
-    <section class="panel">
+    ${rep?`<section class="panel">
+      <p class="label">原始回報時間（不可修改）</p>
+      <div class="clock">🔒 ${fmtTs(rep.at)}</div>
+      <div class="muted">回報人：${esc(rep.byName)}　${esc(rep.unlockBy||'')} 已解鎖${rep.unlockReason?'（'+esc(rep.unlockReason)+'）':''}。存檔後自動重新上鎖，修正前內容會保留在修正紀錄。</div>
+    </section>`:`<section class="panel">
       <p class="label">回報時間（系統自動記錄，不可修改）</p>
       <div class="clock" id="clk">${fmtTs(Date.now())}</div>
       <div class="muted">回報人：${esc(me().name)}　以按下「送出」的時間為準</div>
-    </section>
+    </section>`}
     <section class="panel">
       <p class="label">現場照片（至少 1 張，只能現場拍攝；照片會自動壓上時間）</p>
       <div class="phstrip" id="phs"></div>
@@ -922,12 +1015,26 @@ function viewReport(tid){
   const pg=$('#pg');pg.oninput=()=>{draft.progress=+pg.value;$('#pgv').textContent=pg.value+'%';document.querySelectorAll('[data-pg]').forEach(b=>b.classList.toggle('on',+b.dataset.pg===draft.progress))};
   document.querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{pg.value=b.dataset.pg;pg.oninput()});
   $('#hd').oninput=e=>draft.heads=e.target.value;$('#nt').oninput=e=>draft.note=e.target.value;$('#is').oninput=e=>draft.issue=e.target.value;
-  clearInterval(render.clk);render.clk=setInterval(()=>{const c=$('#clk');if(c)c.textContent=fmtTs(Date.now());else clearInterval(render.clk)},1000);
-  setBar(`<button class="btn" data-go="task/${tid}">取消</button><span class="grow"></span><button class="btn primary" id="sendRep">送出回報</button>`);
-  $('#sendRep').onclick=sendReport;
+  clearInterval(render.clk);if(!rep)render.clk=setInterval(()=>{const c=$('#clk');if(c)c.textContent=fmtTs(Date.now());else clearInterval(render.clk)},1000);
+  setBar(`<button class="btn" data-go="task/${tid}">取消</button><span class="grow"></span><button class="btn primary" id="sendRep">${rep?'儲存修正並上鎖':'送出回報'}</button>`);
+  $('#sendRep').onclick=rep?()=>saveFix(rep):sendReport;
 }
 function drawDraftPhotos(){
-  $('#phs').innerHTML=draft.photos.map((p,i)=>`<div class="pht"><img src="${p.data}" alt="照片 ${i+1}" data-viewsrc="${i}"><button class="x" data-rmph="${i}" aria-label="移除">✕</button></div>`).join('')+`<label class="phadd" for="camIn">📷<br>拍照</label>`;
+  $('#phs').innerHTML=draft.photos.map((p,i)=>`<div class="pht">${p.old?`<img data-ph="${p.id}" alt="照片 ${i+1}" data-view="${p.id}">`:`<img src="${p.data}" alt="照片 ${i+1}" data-viewsrc="${i}">`}<button class="x" data-rmph="${i}" aria-label="移除">✕</button></div>`).join('')+`<label class="phadd" for="camIn">📷<br>拍照</label>`;
+  hydratePhotos($('#phs'));
+}
+async function saveFix(r){
+  if(!r.unlocked||!canFix(r)){toast('此回報已上鎖，無法修正');return go('task/'+r.taskId)}
+  if(!draft.photos.length)return toast('請至少保留 1 張現場照片');
+  if(!confirm('儲存修正後會重新上鎖。確定儲存？'))return;
+  const b=$('#sendRep');b.disabled=true;b.textContent='儲存中…';
+  try{
+    for(const p of draft.photos)if(!p.old)await savePhoto(p.id,p.data);
+    const m=me(),prev={progress:r.progress,heads:r.heads||0,note:r.note||'',issue:r.issue||'',photos:[...(r.photos||[])]};
+    const edits=[...(r.edits||[]),{at:Date.now(),by:m.name,byEmail:m.email||'',unlockBy:r.unlockBy||'',unlockReason:r.unlockReason||'',prev}];
+    await updateReport(r,{progress:draft.progress,heads:+draft.heads||0,note:draft.note.trim(),issue:draft.issue.trim(),photos:draft.photos.map(p=>p.id),unlocked:false,edits});
+    const id=r.taskId;draft=null;toast('已修正並重新上鎖');go('task/'+id);
+  }catch(e){b.disabled=false;b.textContent='儲存修正並上鎖';alert('儲存失敗：'+(e.message||e))}
 }
 $('#camIn').onchange=async e=>{
   const files=[...e.target.files];e.target.value='';if(!draft)return;
@@ -1254,6 +1361,8 @@ document.addEventListener('click',async e=>{
   const sf=e.target.closest('[data-staff]');if(sf){openStaff(S.staff.find(x=>x.id===sf.dataset.staff));return}
   const c=e.target.closest('[data-cat]');if(c){curCat=c.dataset.cat;LS.set('curCat',curCat);render();return}
   const p=e.target.closest('[data-proj]');if(p){curProj=p.dataset.proj;LS.set('curProj',curProj);render();return}
+  const ul=e.target.closest('[data-unlock]');if(ul){const r=S.reports.find(x=>x.id===ul.dataset.unlock);if(r&&isCollab())unlockRep(r);return}
+  const rl=e.target.closest('[data-relock]');if(rl){const r=S.reports.find(x=>x.id===rl.dataset.relock);if(r&&isCollab())relockRep(r);return}
   const v=e.target.closest('[data-view]');if(v){const d=await getPhoto(v.dataset.view);if(d)viewSrc(d);return}
   const vs=e.target.closest('[data-viewsrc]');if(vs&&draft){viewSrc(draft.photos[+vs.dataset.viewsrc].data);return}
   const rm=e.target.closest('[data-rmph]');if(rm&&draft){draft.photos.splice(+rm.dataset.rmph,1);drawDraftPhotos();return}
@@ -1311,11 +1420,22 @@ function renderSettings(){
   const adm=Cloud.on&&Cloud.admin;
   $('#memberBox').hidden=!adm;
   if(adm)$('#memberBox').innerHTML=`<b>👥 人員名單</b><div class="muted">加入後，對方用該 Google 帳號登入就能看排程、回報、拍出貨單。</div>
-    <div class="list">${S.members.map(m=>`<div class="row"><span class="grow">${esc(m.name||'')} <span class="muted">${esc(m.crew||'')} · ${esc(m.id)}</span></span><button class="btn small danger" data-delmem="${esc(m.id)}">移除</button></div>`).join('')||'<div class="muted">尚無人員</div>'}</div>
+    <div class="muted">「協作者」可以解鎖已送出的回報，讓回報人修正。</div>
+    <div class="list">${S.members.map(m=>`<div class="row"><span class="grow">${esc(m.name||'')} ${m.role==='collab'?'<span class="chip ok">協作者</span>':''} <span class="muted">${esc(m.crew||'')} · ${esc(m.id)}</span></span><button class="btn small" data-collab="${esc(m.id)}">${m.role==='collab'?'取消協作者':'設為協作者'}</button><button class="btn small danger" data-delmem="${esc(m.id)}">移除</button></div>`).join('')||'<div class="muted">尚無人員</div>'}</div>
     <div class="fields"><input type="email" id="memEmail" placeholder="Google 帳號 email"><input type="text" id="memName" placeholder="姓名"><input type="text" id="memCrew" placeholder="工班（例：電氣）"></div>
     <button class="btn small" id="memAdd">加入</button>`;
   if(adm){$('#memAdd').onclick=async()=>{const em=$('#memEmail').value.trim().toLowerCase();if(!/^\S+@\S+\.\S+$/.test(em))return toast('請輸入正確的 email');await save('members',{id:em,name:$('#memName').value.trim(),crew:$('#memCrew').value.trim()});toast('已加入');renderSettings()};
-    document.querySelectorAll('[data-delmem]').forEach(b=>b.onclick=async()=>{if(confirm('移除 '+b.dataset.delmem+'？')){await removeDoc('members',b.dataset.delmem);renderSettings()}})}
+    document.querySelectorAll('[data-delmem]').forEach(b=>b.onclick=async()=>{if(confirm('移除 '+b.dataset.delmem+'？')){await removeDoc('members',b.dataset.delmem);renderSettings()}});
+    document.querySelectorAll('[data-collab]').forEach(b=>b.onclick=async()=>{const m=S.members.find(x=>x.id===b.dataset.collab);if(!m)return;m.role=m.role==='collab'?'':'collab';await save('members',m);toast(m.role?'已設為協作者':'已取消協作者');renderSettings()})}
+  /* 空間資料（管理者上傳，與查驗 APP 同一份 JSON） */
+  $('#roomBox').hidden=!isAdmin();
+  if(isAdmin()){$('#roomBox').innerHTML=`<b>🗺️ 空間資料</b><div class="muted">派工單「空間」下拉選單與自動帶入軸線用。目前：${roomsSummary()}</div>
+    <div class="muted">請選擇與查驗 APP 相同的「空間資料_上傳用.json」。上傳後存在雲端，只有登入的人員看得到。</div>
+    <label class="btn small" style="align-self:flex-start">選擇空間資料檔<input type="file" id="roomFile" accept=".json,application/json" hidden></label>`;
+    $('#roomFile').onchange=async e=>{const fl=e.target.files[0];if(!fl)return;try{const txt=await fl.text(),o=JSON.parse(txt);if(!o.dorm&&!o.med2)throw new Error('檔案內沒有空間資料');
+      setRooms(o);LS.set('dpRooms',JSON.stringify({dorm:o.dorm||{},med2:o.med2||{}}));
+      if(Cloud.on)await Cloud.fs.collection('dp_meta').doc('rooms').set({json:JSON.stringify({dorm:o.dorm||{},med2:o.med2||{}}),version:o.version||'',at:Date.now(),byEmail:Cloud.user.email});
+      toast(Cloud.on?'空間資料已上傳，所有人員同步':'空間資料已載入（本機）');renderSettings()}catch(err){alert('無法讀取：'+(err.code==='permission-denied'?'雲端規則尚未開放 dp_meta，請先更新 firestore.rules':err.message))}};}
 }
 
 /* ================= 啟動 ================= */
@@ -1325,7 +1445,7 @@ function renderSettings(){
   render();
   if('serviceWorker' in navigator&&location.protocol!=='file:'){try{swReg=await navigator.serviceWorker.register('sw.js')}catch(e){}}
   Cloud.init();
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!location.hash.startsWith('#report/'))render()});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!/^#(report|redit)\//.test(location.hash))render()});
 })();
 </script>
 </body>

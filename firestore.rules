@@ -14,6 +14,13 @@ service cloud.firestore {
     function member() {
       return admin() || (signed() && exists(/databases/$(database)/documents/dp_members/$(email())));
     }
+    // 協作者：管理者在「設定 → 人員名單」設為協作者，可解鎖已送出的回報
+    function collab() {
+      return admin() || (signed() && get(/databases/$(database)/documents/dp_members/$(email())).data.get('role', '') == 'collab');
+    }
+    function changedOnly(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
     function stamped() {
       let d = request.resource.data;
       return d.serverAt == request.time
@@ -31,8 +38,19 @@ service cloud.firestore {
     match /dp_reports/{id} {
       allow read: if member();
       allow create: if member() && stamped() && request.resource.data.photos.size() > 0;
-      allow update, delete: if false;
+      // 解鎖／重新上鎖：只有管理者、協作者
+      allow update: if collab() && changedOnly(['unlocked', 'unlockBy', 'unlockByEmail', 'unlockAt', 'unlockReason']);
+      // 解鎖後修正：回報人本人或協作者；存檔必須重新上鎖並多一筆修正紀錄；回報時間等欄位不可動
+      allow update: if resource.data.get('unlocked', false) == true
+        && (resource.data.byEmail == request.auth.token.email || collab())
+        && changedOnly(['progress', 'heads', 'note', 'issue', 'photos', 'unlocked', 'edits'])
+        && request.resource.data.unlocked == false
+        && request.resource.data.photos.size() > 0
+        && request.resource.data.edits.size() == resource.data.get('edits', []).size() + 1;
+      allow delete: if false;
     }
+    // 空間資料（派工單空間下拉）：管理者上傳
+    match /dp_meta/{id} { allow read: if member(); allow write: if admin(); }
     match /dp_notices/{id} {
       allow read: if member();
       allow create: if admin() && stamped();
