@@ -14,7 +14,7 @@ service cloud.firestore {
     function member() {
       return admin() || (signed() && exists(/databases/$(database)/documents/dp_members/$(email())));
     }
-    // 協作者：管理者或協作者在「設定 → 人員名單」設定，可解鎖已送出的回報、設定協作者
+    // 協作者：管理者或協作者在「設定 → 人員名單」設定，可編輯與發布派工、解鎖已送出的回報、設定協作者
     function collab() {
       return admin() || (signed() && get(/databases/$(database)/documents/dp_members/$(email())).data.get('role', '') == 'collab');
     }
@@ -37,7 +37,8 @@ service cloud.firestore {
       allow update: if collab() && changedOnly(['role', 'updated']);
     }
     match /dp_projects/{id} { allow read: if member(); allow write: if admin(); }
-    match /dp_tasks/{id}    { allow read: if member(); allow write: if admin(); }
+    // 派工：只有管理者與協作者可以新增、編輯、刪除
+    match /dp_tasks/{id}    { allow read: if member(); allow write: if collab(); }
     match /dp_staff/{id}    { allow read: if member(); allow write: if admin(); }
 
     match /dp_reports/{id} {
@@ -58,7 +59,7 @@ service cloud.firestore {
     match /dp_meta/{id} { allow read: if member(); allow write: if admin(); }
     match /dp_notices/{id} {
       allow read: if member();
-      allow create: if admin() && stamped();
+      allow create: if collab() && stamped();   // 發布排程通知：管理者與協作者
       allow update: if false;
       allow delete: if admin();
     }

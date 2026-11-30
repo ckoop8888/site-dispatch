@@ -598,10 +598,10 @@ function checkNotices(){
 const AUTO_PUB_HOUR=17,NL=String.fromCharCode(10);
 const autoDueAt=date=>{const d=new Date(date+'T00:00:00');d.setDate(d.getDate()-1);d.setHours(AUTO_PUB_HOUR,0,0,0);return d.getTime()};
 const autoDue=date=>!!date&&Date.now()>=autoDueAt(date);
-const taskVisible=t=>t.published||isAdmin()||autoDue(t.date);
+const taskVisible=t=>t.published||canDispatch()||autoDue(t.date);
 let autoBusy=false;
 async function autoPublish(){
-  if(autoBusy||!isAdmin()||(Cloud.on&&Cloud.state!=='synced'))return; // 雲端資料同步完成才執行，避免重複發布autoBusy=true;
+  if(autoBusy||!canDispatch()||(Cloud.on&&Cloud.state!=='synced'))return; // 雲端資料同步完成才執行，避免重複發布autoBusy=true;
   try{
     const due=S.tasks.filter(t=>!t.published&&t.date>=today()&&autoDue(t.date)),groups={};
     for(const t of due)(groups[t.projectId+'|'+t.date]=groups[t.projectId+'|'+t.date]||[]).push(t);
@@ -619,7 +619,7 @@ async function autoPublish(){
 }
 /* 現場人員裝置：17:00 若還沒收到發布通知，本機自己提醒一次 */
 function localPlanReminder(){
-  if(isAdmin())return;const d=tomorrow();if(!autoDue(d))return;
+  if(canDispatch())return;const d=tomorrow();if(!autoDue(d))return;
   const k='planRemind_'+curProj+'_'+d;if(LS.get(k))return;
   const n=S.tasks.filter(t=>t.projectId===curProj&&t.date===d).length;if(!n)return;
   if(lastNoticeOf(curProj,d)){LS.set(k,'1');return}
@@ -678,7 +678,7 @@ function drawTabs(r,a){
   const td=tasksOf(curProj,today()).filter(t=>t.published);
   const noRep=td.filter(t=>progOf(t.id)<100&&!reportsOf(t.id).some(x=>ymd(new Date(x.at))===today())).length;
   const tm=tasksOf(curProj,tomorrow()),dr=tm.filter(t=>!t.published).length;
-  const tabs=[['home','首頁','',0],['today','今日派工','day/'+today(),noRep],['tmr','總排程表','cal/'+today().slice(0,7),isAdmin()?dr:0],['mat','材料進場','mat',0],['staff','工程人員','staff',0]];
+  const tabs=[['home','首頁','',0],['today','今日派工','day/'+today(),noRep],['tmr','總排程表','cal/'+today().slice(0,7),canDispatch()?dr:0],['mat','材料進場','mat',0],['staff','工程人員','staff',0]];
   $('#tabbarIn').innerHTML=tabs.map(([k,n,h,b])=>`<button class="${cur===k?'on':''}" data-tab="${h}" ${cur===k?'aria-current="page"':''}><svg viewBox="0 0 24 24">${TAB_IC[k]}</svg>${n}${b?`<span class="badge">${b}</span>`:''}</button>`).join('');
 }
 function render(){
@@ -709,7 +709,7 @@ function projSwitch(){
     return `<button class="pbtn ${p.id===curProj?'on':''}" data-proj="${p.id}">${PROJ_ICON[p.id]||'<span class="pemoji">🏗️</span>'}<span><b>${esc(p.name)}</b><span class="num">今日 ${n} 項派工</span></span></button>`}).join('')}</div>
     <div class="pinfo"><div class="cur"><span class="muted" style="font-size:14px">目前標案：</span><b>${esc(cp.name)}</b></div>
     <dl><dt>今日派工</dt><dd class="num">未完成 ${td.filter(t=>progOf(t.id)<100).length} · 已完成 ${td.filter(t=>progOf(t.id)>=100).length}</dd>
-    <dt>明日排程</dt><dd class="num">${tm.filter(t=>t.published).length} 項已發布${isAdmin()?` · ${tm.filter(t=>!t.published).length} 草稿`:''}</dd>
+    <dt>明日排程</dt><dd class="num">${tm.filter(t=>t.published).length} 項已發布${canDispatch()?` · ${tm.filter(t=>!t.published).length} 草稿`:''}</dd>
     <dt>材料品項</dt><dd class="num">${matsOf(curProj).length} 項 · 進場 ${delivsOf(curProj).length} 筆</dd></dl></div></div></section>`;
 }
 let curCat=LS.get('curCat')||'task';
@@ -725,8 +725,8 @@ function viewHome(){
     ${tdDraft?`<button class="notice" data-go="day/${today()}">📝 今日有 ${tdDraft} 項草稿尚未發布，現場看不到，點此發布 ›</button>`:''}
     ${tn?`<button class="notice info" data-go="day/${tomorrow()}">📣 明日排程已發布（${fmtTs(tn.at).slice(5,16)}）· ${tmPub} 項 ›</button>`:''}
     ${projSwitch()}
-    <section><p class="label">功能類別</p><div class="cseg" style="grid-template-columns:repeat(${isAdmin()?3:2},1fr)">
-      ${isAdmin()?`<button type="button" data-addon="${today()}"><span class="em">📝</span><span><b>指派工作</b><small>新增派工給人員</small></span></button>`:''}
+    <section><p class="label">功能類別</p><div class="cseg" style="grid-template-columns:repeat(${canDispatch()?3:2},1fr)">
+      ${canDispatch()?`<button type="button" data-addon="${today()}"><span class="em">📝</span><span><b>指派工作</b><small>新增派工給人員</small></span></button>`:''}
       <button class="${curCat==='task'?'on':''}" data-cat="task"><span class="em">👷</span><span><b>派工排程</b><small class="num">今日 ${td.length} 項</small></span></button>
       <button class="${curCat==='mat'?'on':''}" data-cat="mat"><span class="em">📦</span><span><b>材料進場</b><small class="num">${mats.length} 品項</small></span></button>
     </div></section>
@@ -769,8 +769,8 @@ function openDaySheet(ds){
   const l=monthTasks(curProj,ds.slice(0,7)).filter(t=>t.date===ds&&(!calSys||(t.sys||'其他')===calSys)).sort((a,b)=>(a.loc||'').localeCompare(b.loc||'','zh-Hant'));
   const done=l.filter(t=>progOf(t.id)>=100).length;
   $('#dayDlgT').innerHTML=`${dLabel(ds)}<span class="muted" style="font-size:13px;font-weight:400;display:block">${l.length?`未完成 ${l.length-done}・已完成 ${done}`:'沒有派工'}${calSys?`（只顯示${calSys}）`:''}</span>`;
-  $('#dayDlgBody').innerHTML=l.length?l.map(taskCard).join(''):`<div class="empty">這天沒有派工${isAdmin()?'，按下方「＋ 新增派工」開始排程':''}</div>`;
-  $('#dayDlgActs').innerHTML=`<button class="btn" type="button" data-go="day/${ds}">${isAdmin()?'當日頁／發布通知':'當日頁'} ›</button>${isAdmin()?`<button class="btn primary" type="button" data-addon="${ds}">＋ 新增派工</button>`:''}`;
+  $('#dayDlgBody').innerHTML=l.length?l.map(taskCard).join(''):`<div class="empty">這天沒有派工${canDispatch()?'，按下方「＋ 新增派工」開始排程':''}</div>`;
+  $('#dayDlgActs').innerHTML=`<button class="btn" type="button" data-go="day/${ds}">${canDispatch()?'當日頁／發布通知':'當日頁'} ›</button>${canDispatch()?`<button class="btn primary" type="button" data-addon="${ds}">＋ 新增派工</button>`:''}`;
   $('#dayDlg').showModal()}
 $('#dayDlgX').onclick=()=>$('#dayDlg').close();
 $('#dayDlg').addEventListener('click',e=>{if(e.target.id==='dayDlg')$('#dayDlg').close();const g=e.target.closest('[data-go]');if(g){$('#dayDlg').close();go(g.dataset.go)}});
@@ -795,13 +795,13 @@ function viewCal(ym){
     ${sysCount.length?`<div class="syssum ${calSys?'dim':''}"><button class="${!calSys?'on':''}" data-calsys="" style="--c:#7b8a95"><i>全</i>全部 <b class="num">${every.length}</b></button>${sysCount.map(([g,n])=>`<button class="${calSys===g?'on':''}" data-calsys="${calSys===g?'':g}" style="--c:${SYS_C[g]||OTHER_TILE}"><i>${SYS_AB[g]}</i>${g} <b class="num">${n}</b></button>`).join('')}</div>`:''}
     <div class="cal"><div class="cw">${['日','一','二','三','四','五','六'].map(w=>`<span>${w}</span>`).join('')}</div><div class="cg">${cells.join('')}</div></div>
     <div class="clegend"><span class="ok">全部完成</span><span class="now">今日施工</span><span class="plan">已排定</span><span class="ng">逾期未完成</span>${isAdmin()?'<span class="draft">草稿</span>':''}</div>
-    <section><div class="lhead"><p class="label">${dLabel(calSel)}（${sel.length} 項）</p><span class="row" style="gap:6px">${isAdmin()?`<button class="btn small primary" data-addon="${calSel}">＋ 新增派工</button>`:''}<button class="btn small" data-go="day/${calSel}">${isAdmin()?'發布／當日 ›':'查看 ›'}</button></span></div>
-      <div class="list">${sel.length?sel.sort((a,b)=>(a.loc||'').localeCompare(b.loc||'','zh-Hant')).map(taskCard).join(''):`<div class="empty">這天沒有派工${isAdmin()?'，按「＋ 新增派工」開始排程':''}</div>`}</div></section>`;
+    <section><div class="lhead"><p class="label">${dLabel(calSel)}（${sel.length} 項）</p><span class="row" style="gap:6px">${canDispatch()?`<button class="btn small primary" data-addon="${calSel}">＋ 新增派工</button>`:''}<button class="btn small" data-go="day/${calSel}">${canDispatch()?'發布／當日 ›':'查看 ›'}</button></span></div>
+      <div class="list">${sel.length?sel.sort((a,b)=>(a.loc||'').localeCompare(b.loc||'','zh-Hant')).map(taskCard).join(''):`<div class="empty">這天沒有派工${canDispatch()?'，按「＋ 新增派工」開始排程':''}</div>`}</div></section>`;
   $('#monPick').onchange=e=>e.target.value&&go('cal/'+e.target.value);
-  setBar(isAdmin()?`<span class="grow">點日期查看當日派工</span><button class="btn primary" data-addon="${calSel}">＋ 新增派工 ${+calSel.slice(5,7)}/${+calSel.slice(8)}</button>`:'');
+  setBar(canDispatch()?`<span class="grow">點日期查看當日派工</span><button class="btn primary" data-addon="${calSel}">＋ 新增派工 ${+calSel.slice(5,7)}/${+calSel.slice(8)}</button>`:'');
 }
 function viewDay(date){
-  const adm=isAdmin(),list=tasksOf(curProj,date),drafts=list.filter(t=>!t.published);
+  const adm=canDispatch(),list=tasksOf(curProj,date),drafts=list.filter(t=>!t.published);
   const ln=lastNoticeOf(curProj,date),changed=ln&&list.some(t=>t.published&&(t.updated||0)>ln.at);
   setTop(date===today()?'今日派工':date===tomorrow()?'明日排程':'派工排程',proj(curProj).name+' · '+dLabel(date),calOrigin||(date===today()?'':'cal/'+date.slice(0,7)));
   $('#app').innerHTML=`
@@ -819,6 +819,7 @@ function viewDay(date){
   }else setBar('');
 }
 async function copyPrev(date){
+  if(!canDispatch())return;
   const prev=S.tasks.filter(t=>t.projectId===curProj&&t.date===addDay(date,-1)&&progOf(t.id)<100);
   if(!prev.length)return toast('前一天沒有未完成的派工');
   for(const t of prev)await save('tasks',{id:uid(),projectId:curProj,date,loc:t.loc,floor:t.floor,space:t.space,pos:t.pos,work:t.work,crew:t.crew,sys:t.sys,staff:t.staff,extra:t.extra,headsTw:t.headsTw,headsFw:t.headsFw,heads:t.heads,note:t.note,published:false,created:Date.now(),from:t.id});
@@ -829,6 +830,7 @@ function planText(date){
   return `【${proj(curProj).name}】${dLabel(date).replace(/（今天）|（明天）/,'')} 派工排程\n`+list.map((t,i)=>`${i+1}. ${t.loc}｜${t.work.replace(/\n/g,' ')}｜${t.crew}${t.heads?` ${headsTxt(t).replace(/ /g,'')}`:''}${t.note?`（${t.note}）`:''}`).join('\n')+`\n\n請各工班完成後以「現場派工」APP 拍照回報進度。`;
 }
 async function publish(date){
+  if(!canDispatch())return toast('只有管理者或協作者可以發布排程');
   const list=tasksOf(curProj,date);if(!list.length)return;
   const drafts=list.filter(t=>!t.published),again=!drafts.length;
   if(!confirm(again?'排程有異動，要重新通知所有人員嗎？':`發布 ${dLabel(date)} 的 ${drafts.length} 項派工，並立即通知所有人員？`))return;
@@ -849,6 +851,7 @@ $('#pubClose').onclick=()=>$('#pubDlg').close();
 /* ----- 派工單編輯 ----- */
 let editTask=null;
 function openTask(t,date){
+  if(!canDispatch())return toast('只有管理者或協作者可以編輯派工');
   editTask=t;const f=$('#taskForm');
   $('#taskDlgT').textContent=t?'編輯派工':'新增派工';
   f.date.value=t?t.date:date;{const fl=FLOORS[curProj]||[];const m=t&&fl.find(x=>t.loc===x||String(t.loc||'').startsWith(x+' '));f.floor.innerHTML='<option value="">請選擇樓層</option>'+[...fl,'全區','其他'].map(x=>`<option>${x}</option>`).join('');f.floor.value=t?(t.floor||m||(t.loc?'其他':'')):'';
@@ -916,6 +919,7 @@ $('#tStaffBtn').onclick=()=>{if(!tSys)return;const o=$('#tStaffOpts');o.hidden=!
 $('#tStaffOpts').addEventListener('change',e=>{const v=e.target.value;tStaff=e.target.checked?[...tStaff,v]:tStaff.filter(x=>x!==v);drawTaskStaff();$('#tStaffOpts').hidden=false});
 $('#taskForm').addEventListener('submit',async e=>{
   if(!e.submitter||e.submitter.value!=='ok')return;const f=$('#taskForm');
+  if(!canDispatch()){e.preventDefault();return toast('只有管理者或協作者可以編輯派工')}
   const extra=f.crew.value.trim();
   if(!tSys){e.preventDefault();toast('請選擇系統');return}
   const ws=$('#workSel').value,work=ws===WORK_OTHER?f.work.value.trim():ws;
@@ -930,7 +934,7 @@ $('#taskForm').addEventListener('submit',async e=>{
   if(location.hash.startsWith('#cal/')){calSel=t.date;if(location.hash==='#cal/'+t.date.slice(0,7))render();else go('cal/'+t.date.slice(0,7))}
   else if(location.hash==='#day/'+t.date||location.hash==='#task/'+t.id)render();else go('day/'+t.date);
 });
-$('#taskDel').onclick=async()=>{if(!editTask||!confirm('刪除這項派工？'))return;const d=editTask.date;$('#taskDlg').close('cancel');await removeDoc('tasks',editTask.id);toast('已刪除');go('day/'+d)};
+$('#taskDel').onclick=async()=>{if(!canDispatch()||!editTask||!confirm('刪除這項派工？'))return;const d=editTask.date;$('#taskDlg').close('cancel');await removeDoc('tasks',editTask.id);toast('已刪除');go('day/'+d)};
 
 /* ----- 派工明細＋回報時間軸 ----- */
 function viewTask(id){
@@ -944,7 +948,7 @@ function viewTask(id){
       <div class="muted" style="margin-top:6px">📍 ${esc(t.loc)}　👷 ${esc(t.crew)}${t.heads?` · 預計 ${headsTxt(t)}`:''}</div>
       ${t.note?`<div class="muted">⚠ ${esc(t.note)}</div>`:''}
       <div class="bar"><i style="width:${p}%"></i></div><div class="muted num" style="text-align:right">目前進度 ${p}%</div>
-      ${isAdmin()?`<button class="btn small" id="editTask">編輯派工</button>`:''}
+      ${canDispatch()?`<button class="btn small" id="editTask">編輯派工</button>`:''}
     </section>
     <section><p class="label">進度回報（${reps.length}）· 🔒 送出後無法修改或刪除</p>
       <div class="tl">${reps.length?reps.map(repCard).join(''):'<div class="empty">尚無回報</div>'}</div></section>`;
@@ -955,6 +959,8 @@ function viewTask(id){
 /* ----- 回報鎖定：送出即鎖定；管理者／協作者可解鎖，回報人修正後自動重新上鎖（修正前內容保留在紀錄） ----- */
 const myMember=()=>Cloud.on&&Cloud.user?S.members.find(m=>m.id===String(Cloud.user.email).toLowerCase()):null;
 const isCollab=()=>isAdmin()||((myMember()||{}).role==='collab');
+/* 派工（新增、編輯、刪除、發布）：只有管理者與協作者 */
+const canDispatch=()=>isCollab();
 const isMine=r=>Cloud.on?r.byEmail===(Cloud.user&&Cloud.user.email):r.byName===me().name;
 const canFix=r=>!!r.unlocked&&(isMine(r)||isCollab());
 async function updateReport(r,fields){
