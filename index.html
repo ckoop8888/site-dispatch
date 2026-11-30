@@ -833,6 +833,35 @@ function openDaySheet(ds){
   $('#dayDlg').showModal()}
 $('#dayDlgX').onclick=()=>$('#dayDlg').close();
 $('#dayDlg').addEventListener('click',e=>{if(e.target.id==='dayDlg')$('#dayDlg').close();const g=e.target.closest('[data-go]');if(g){$('#dayDlg').close();go(g.dataset.go)}});
+/* ----- 匯出 Excel：本月派工總表＋回報明細（SheetJS，按下才下載程式庫） ----- */
+let xlsxLib=null;
+const loadXlsx=()=>xlsxLib||(xlsxLib=loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js').catch(e=>{xlsxLib=null;throw e}));
+async function exportMonthXlsx(ym){
+  const b=$('#xlsBtn');if(b){b.disabled=true;b.textContent='匯出中…'}
+  try{
+    await loadXlsx();
+    const pj=proj(curProj),list=monthTasks(curProj,ym).filter(t=>!calSys||(t.sys||'其他')===calSys)
+      .sort((a,b)=>a.date.localeCompare(b.date)||String(a.loc||'').localeCompare(String(b.loc||''),'zh-Hant'));
+    if(!list.length){toast('這個月沒有派工可匯出');return}
+    const wd=d=>WD[new Date(d+'T00:00:00').getDay()],staffNames=t=>(t.staff||[]).map(id=>S.staff.find(x=>x.id===id)).filter(Boolean).map(x=>x.name).join('、');
+    const rows=list.map(t=>{const rs=reportsOf(t.id),r=rs[0],p=r?r.progress:0;
+      return {'日期':t.date,'星期':wd(t.date),'樓層':t.floor||'','空間':t.space||'','位置／軸線':t.pos||'','系統':t.sys||'','工作項目':String(t.work||''),
+        '負責人員':staffNames(t)||(t.sys?'':t.crew||''),'工班／補充':t.extra||'',
+        '預計台籍':t.headsTw??'','預計外籍':t.headsFw??'','狀態':t.published?'已發布':'草稿','進度(%)':p,'完成':p>=100?'已完成':'未完成',
+        '最近回報時間':r?fmtTs(r.at):'','回報人':r?r.byName:'','回報次數':rs.length,'實際人數':r&&r.heads?r.heads:'','施工說明':r?r.note||'':'','異常':r?r.issue||'':'','注意事項':t.note||''}});
+    const reps=list.flatMap(t=>reportsOf(t.id).slice().reverse().map(r=>({'派工日期':t.date,'樓層':t.floor||'','空間':t.space||'','系統':t.sys||'','工作項目':String(t.work||''),
+      '回報時間':fmtTs(r.at),'回報人':r.byName,'進度(%)':r.progress,'實際人數':r.heads||'','施工說明':r.note||'','異常':r.issue||'','照片數':(r.photos||[]).length,'修正次數':(r.edits||[]).length})));
+    const sheet=(data,w)=>{const ws=XLSX.utils.json_to_sheet(data);ws['!cols']=w.map(x=>({wch:x}));ws['!autofilter']={ref:ws['!ref']};return ws};
+    const wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,sheet(rows,[11,5,8,12,12,7,16,16,14,8,8,7,8,7,19,10,8,8,30,16,16]),'派工總表');
+    if(reps.length)XLSX.utils.book_append_sheet(wb,sheet(reps,[11,8,12,7,16,19,10,8,8,30,16,7,8]),'回報明細');
+    const sum=[['標案',pj.name],['月份',ym],['系統篩選',calSys||'全部'],['派工項數',list.length],['已完成',rows.filter(r=>r['完成']==='已完成').length],['未完成',rows.filter(r=>r['完成']==='未完成').length],['回報筆數',reps.length],['匯出時間',fmtTs(Date.now())],['匯出人',me().name]];
+    const ws3=XLSX.utils.aoa_to_sheet(sum);ws3['!cols']=[{wch:10},{wch:28}];XLSX.utils.book_append_sheet(wb,ws3,'摘要');
+    XLSX.writeFile(wb,`派工排程_${pj.short||pj.name}_${ym}${calSys?'_'+calSys:''}.xlsx`);
+    toast(`已匯出 ${list.length} 項派工`);
+  }catch(e){alert('匯出失敗：'+(e.message||'需要網路下載 Excel 元件'))}
+  finally{if(b){b.disabled=false;b.textContent='📥 匯出 Excel'}}
+}
 function viewCal(ym){
   if(!/^\d{4}-\d{2}$/.test(ym))ym=today().slice(0,7);
   if(!calSel||!calSel.startsWith(ym))calSel=today().startsWith(ym)?today():ym+'-01';
@@ -859,7 +888,8 @@ function viewCal(ym){
     <section><div class="lhead"><p class="label">${dLabel(calSel)}（${sel.length} 項）</p><span class="row" style="gap:6px">${canDispatch()?`<button class="btn small primary" data-addon="${calSel}">＋ 新增派工</button>`:''}<button class="btn small" data-go="day/${calSel}">${canDispatch()?'發布／當日 ›':'查看 ›'}</button></span></div>
       <div class="list">${sel.length?sel.sort((a,b)=>(a.loc||'').localeCompare(b.loc||'','zh-Hant')).map(taskCard).join(''):`<div class="empty">這天沒有派工${canDispatch()?'，按「＋ 新增派工」開始排程':''}</div>`}</div></section>`;
   $('#monPick').onchange=e=>e.target.value&&go('cal/'+e.target.value);
-  setBar(canDispatch()?`<span class="grow">點日期查看當日派工</span><button class="btn primary" data-addon="${calSel}">＋ 新增派工 ${+calSel.slice(5,7)}/${+calSel.slice(8)}</button>`:'');
+  setBar(`<button class="btn" id="xlsBtn">📥 匯出 Excel</button><span class="grow">${canDispatch()?'點日期查看當日派工':''}</span>${canDispatch()?`<button class="btn primary" data-addon="${calSel}">＋ 新增派工 ${+calSel.slice(5,7)}/${+calSel.slice(8)}</button>`:''}`);
+  $('#xlsBtn').onclick=()=>exportMonthXlsx(ym);
 }
 function viewDay(date){
   const adm=canDispatch(),list=tasksOf(curProj,date),drafts=list.filter(t=>!t.published);
