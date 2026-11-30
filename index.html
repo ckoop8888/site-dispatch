@@ -99,6 +99,7 @@ textarea{min-height:72px;resize:vertical}
 .cseg button small{font-size:13px;color:var(--ink-2);display:block;text-align:center}
 .cseg button.on{background:var(--brand);color:var(--brand-ink)}
 .cseg button.on small{color:var(--brand-ink);opacity:.8}
+@media (max-width:520px){.cseg button{flex-direction:column;gap:4px;padding:12px 6px}.cseg button b{font-size:17px}}
 .bigs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .big{border:2px solid var(--line);background:var(--surface-2);border-radius:var(--r);padding:20px 12px;min-height:150px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;color:inherit}
 .big b{font-size:28px;line-height:1.2}
@@ -650,9 +651,10 @@ function viewHome(){
     ${notiAsk?`<button class="notice" id="askNoti">🔔 開啟通知，排程發布時立即收到提醒 ›</button>`:''}
     ${tn?`<button class="notice info" data-go="day/${tomorrow()}">📣 明日排程已發布（${fmtTs(tn.at).slice(5,16)}）· ${tmPub} 項 ›</button>`:''}
     ${projSwitch()}
-    <section><p class="label">功能類別</p><div class="cseg">
+    <section><p class="label">功能類別</p><div class="cseg" style="grid-template-columns:repeat(${isAdmin()?3:2},1fr)">
       <button class="${curCat==='task'?'on':''}" data-cat="task"><span class="em">👷</span><span><b>派工排程</b><small class="num">今日 ${td.length} 項</small></span></button>
       <button class="${curCat==='mat'?'on':''}" data-cat="mat"><span class="em">📦</span><span><b>材料進場</b><small class="num">${mats.length} 品項</small></span></button>
+      ${isAdmin()?`<button type="button" data-addon="${today()}"><span class="em">📝</span><span><b>指派工作</b><small>新增派工給人員</small></span></button>`:''}
     </div></section>
     ${curCat==='mat'?`<section><p class="label">材料進場 · 作業</p><div class="bigs">
       <label class="big" for="docIn"><b>拍出貨單</b><span>拍照自動辨識<br>品項數量累加</span></label>
