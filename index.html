@@ -302,7 +302,7 @@ dialog::backdrop{background:rgba(10,20,28,.55)}
     <div class="field"><span>系統</span><div id="tSysBox"></div></div>
     <div class="field"><span>負責人員（先選系統，可複選）</span><div class="msel" id="tStaffSel"><button type="button" id="tStaffBtn"></button><div class="opts" id="tStaffOpts" hidden></div></div></div>
   </div>
-  <label class="field"><span>工作項目</span><textarea name="work" required placeholder="例：電纜架設、穿線"></textarea></label>
+  <div class="field"><span>工作項目</span><select id="workSel"></select><textarea name="work" id="workTxt" placeholder="請輸入工作項目（例：電纜架設、穿線）" style="margin-top:6px"></textarea></div>
   <label class="field"><span>工班／補充（選填）</span><input type="text" name="crew" list="crewList" placeholder="例：外包○○工程行、夜間施工"></label>
   <div class="fields" style="grid-template-columns:1fr 1fr">
     <label class="field"><span>預計人數・台籍</span><input type="number" name="headsTw" min="0" inputmode="numeric" placeholder="0"></label>
@@ -817,15 +817,27 @@ function openTask(t,date){
   const crews=[...new Set([...S.tasks.map(x=>x.extra),...S.members.map(x=>[x.crew,x.name].filter(Boolean).join(' '))].filter(Boolean))];
   $('#crewList').innerHTML=crews.map(c=>`<option value="${esc(c)}">`).join('');
   tSys=t?t.sys||'':'';tStaff=t?[...(t.staff||[])]:[];f.crew.value=t?(t.sys?t.extra||'':t.crew||''):'';
-  drawTaskSys();$('#tStaffOpts').hidden=true;
+  $('#workSel').innerHTML='';drawTaskSys();drawWork(t?t.work||'':'');$('#tStaffOpts').hidden=true;
   $('#taskDlg').showModal();
 }
 let tSys='',tStaff=[];
+/* 工作項目下拉：各系統預設項目＋曾經自行新增過的項目（從既有派工帶出，所有裝置同步） */
+const WORK_PRESETS={'電氣':['拉線','線槽安裝','預埋管配管'],'弱電':['拉線','線槽安裝','預埋管配管'],'消防':['拉線','配管'],'空調':['拉線','配管'],'給排水':['預埋管','吊管','試水']};
+const WORK_OTHER='其他（自行新增）';
+function workOpts(sys){const pre=WORK_PRESETS[sys]||[],cnt={};
+  for(const t of S.tasks)if(t.sys===sys&&t.work&&!pre.includes(t.work))cnt[t.work]=(cnt[t.work]||0)+1;
+  return [...pre,...Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).slice(0,15)]}
+function drawWork(val){const sel=$('#workSel'),txt=$('#workTxt'),o=workOpts(tSys);
+  if(val===undefined)val=sel.value===WORK_OTHER?txt.value.trim():sel.value;
+  const known=val&&o.includes(val);
+  sel.innerHTML=`<option value="">${tSys?'請選擇工作項目':'請先選擇系統'}</option>`+o.map(x=>`<option ${x===val?'selected':''}>${esc(x)}</option>`).join('')+`<option ${val&&!known?'selected':''}>${WORK_OTHER}</option>`;
+  sel.disabled=!tSys;const other=sel.value===WORK_OTHER;txt.hidden=!other;if(other&&!known)txt.value=val||'';}
+$('#workSel').addEventListener('change',()=>{const o=$('#workSel').value===WORK_OTHER;$('#workTxt').hidden=!o;if(o){$('#workTxt').value='';$('#workTxt').focus()}});
 const staffInSys=g=>staffOf().filter(x=>g==='其他'?!(x.systems||[]).length:(x.systems||[]).includes(g));
 function drawTaskSys(){
   $('#tSysBox').innerHTML=csel('tSys',tSys,[{v:'',t:'請選擇系統',c:'#7b8a95',ic:ALL_IC,n:''},...[...SYSTEMS,'其他'].map(g=>({v:g,t:g,c:SYS_C[g]||OTHER_TILE,ic:SYS_IC[g]||MORE_IC,n:staffInSys(g).length+' 人'}))],
     v=>{if(v!==tSys){tSys=v;const ok=new Set(staffInSys(v).map(x=>x.id));tStaff=tStaff.filter(id=>ok.has(id))}drawTaskSys();if(v)$('#tStaffOpts').hidden=false});
-  drawTaskStaff()}
+  drawTaskStaff();drawWork()}
 function drawTaskStaff(){const b=$('#tStaffBtn'),names=tStaff.map(id=>S.staff.find(x=>x.id===id)).filter(Boolean);
   b.disabled=!tSys;b.textContent=!tSys?'請先選擇系統':names.length?names.map(x=>(x.title?x.title+' ':'')+x.name).join('、'):'請選擇人員';b.classList.toggle('ph',!names.length);
   const l=tSys?staffInSys(tSys):[],c=SYS_C[tSys]||OTHER_TILE;
@@ -837,11 +849,13 @@ $('#taskForm').addEventListener('submit',async e=>{
   if(!e.submitter||e.submitter.value!=='ok')return;const f=$('#taskForm');
   const extra=f.crew.value.trim();
   if(!tSys){e.preventDefault();toast('請選擇系統');return}
+  const ws=$('#workSel').value,work=ws===WORK_OTHER?f.work.value.trim():ws;
+  if(!work){e.preventDefault();toast(ws===WORK_OTHER?'請輸入工作項目':'請選擇工作項目');return}
   if(!tStaff.length&&!extra){e.preventDefault();toast('請選擇負責人員，或填寫工班／補充');return}
   const names=tStaff.map(id=>S.staff.find(x=>x.id===id)).filter(Boolean).map(x=>x.name).join('、');
   const tw=+f.headsTw.value||0,fw=+f.headsFw.value||0;
   const t=editTask||{id:uid(),projectId:curProj,published:false,created:Date.now()};
-  Object.assign(t,{date:f.date.value,loc:[f.floor.value==='其他'?'':f.floor.value,f.area.value.trim()].filter(Boolean).join(' ')||'其他',work:f.work.value.trim(),crew:[tSys,names,extra].filter(Boolean).join(' '),sys:tSys,staff:[...tStaff],extra,headsTw:tw,headsFw:fw,heads:tw+fw,note:f.note.value.trim()});
+  Object.assign(t,{date:f.date.value,loc:[f.floor.value==='其他'?'':f.floor.value,f.area.value.trim()].filter(Boolean).join(' ')||'其他',work,crew:[tSys,names,extra].filter(Boolean).join(' '),sys:tSys,staff:[...tStaff],extra,headsTw:tw,headsFw:fw,heads:tw+fw,note:f.note.value.trim()});
   await save('tasks',t);toast(t.published?'已儲存（記得按「再次通知」）':'已儲存為草稿');
   if(location.hash.startsWith('#cal/')){calSel=t.date;if(location.hash==='#cal/'+t.date.slice(0,7))render();else go('cal/'+t.date.slice(0,7))}
   else if(location.hash==='#day/'+t.date||location.hash==='#task/'+t.id)render();else go('day/'+t.date);
