@@ -395,7 +395,7 @@ dialog::backdrop{background:rgba(10,20,28,.55)}
   <div class="box" id="bkCloud"></div>
   <div><b style="font-size:14px">備份檔</b><p class="muted" style="margin:4px 0 10px">一鍵把所有資料（含照片）存成一個檔案，可在裝置間轉移。匯入會合併資料，相同紀錄以較新的為準。</p>
     <div class="row"><button class="btn primary" type="button" id="bkExport">匯出備份檔</button><label class="btn" for="bkIn">匯入備份檔</label><input type="file" id="bkIn" accept=".json,application/json" hidden></div></div>
-  <label class="row"><b style="font-size:14px">外觀</b><select id="themeSel" style="width:auto"><option value="">跟隨手機設定</option><option value="light">淺色</option><option value="dark">深色</option></select></label>
+  <label class="row"><b style="font-size:14px">外觀</b><select class="themeSel" style="width:auto"><option value="">跟隨手機設定</option><option value="light">淺色</option><option value="dark">深色</option></select></label>
   <div class="muted num" id="bkStore"></div>
   <div class="acts"><button class="btn" type="button" id="bkClose">關閉</button></div>
 </div></dialog>
@@ -406,6 +406,7 @@ dialog::backdrop{background:rgba(10,20,28,.55)}
   <div class="box" id="cloudBox"></div>
   <div class="box" id="memberBox" hidden></div>
   <div class="box" id="roomBox" hidden></div>
+  <label class="row"><b style="font-size:14px">外觀</b><select class="themeSel" style="width:auto"><option value="">跟隨手機設定</option><option value="light">淺色</option><option value="dark">深色</option></select></label>
   <div class="acts"><button class="btn primary" type="button" id="setClose">完成</button></div>
 </div></dialog>
 
@@ -1459,11 +1460,12 @@ async function openBk(){
   const pend=COLS.reduce((n,k)=>n+S[k].filter(x=>x._pending).length,0);
   $('#bkCloud').innerHTML=Cloud.on?`<b>雲端同步：${esc(CLOUD_TXT[Cloud.state]||'')}${pend?`（${pend} 筆待上傳）`:'，資料都已上傳'}</b><div class="muted">登入帳號：${esc(Cloud.user&&Cloud.user.email||'')}</div>`
     :`<b>雲端同步：未登入</b><div class="muted">目前資料只在這台裝置，建議定期匯出備份檔，或到「設定」登入雲端。</div>`;
-  $('#themeSel').value=LS.get('theme')||'';
+  drawTheme();
   try{const e=await navigator.storage.estimate();$('#bkStore').textContent=`已使用約 ${(e.usage/1048576).toFixed(1)} MB／可用約 ${Math.round((e.quota-e.usage)/1048576)} MB`}catch(e){$('#bkStore').textContent=''}
   $('#bkDlg').showModal()}
 $('#bkBtn').onclick=openBk;$('#bkClose').onclick=()=>$('#bkDlg').close();
-$('#themeSel').onchange=e=>{const v=e.target.value;LS.set('theme',v);if(v)document.documentElement.dataset.theme=v;else delete document.documentElement.dataset.theme};
+function drawTheme(){document.querySelectorAll('.themeSel').forEach(x=>x.value=LS.get('theme')||'')}
+document.querySelectorAll('.themeSel').forEach(x=>x.onchange=e=>{const v=e.target.value;LS.set('theme',v);if(v)document.documentElement.dataset.theme=v;else delete document.documentElement.dataset.theme;drawTheme()});
 $('#bkExport').onclick=async()=>{const b=$('#bkExport');b.disabled=true;b.textContent='打包中…';
   try{const data={app:'site-dispatch',ver:1,at:Date.now()};for(const c of COLS)data[c]=S[c].map(({_pending,...x})=>x);data.photos=await IDB.all('photos');
     const blob=new Blob([JSON.stringify(data)],{type:'application/json'}),a=document.createElement('a');
@@ -1484,6 +1486,7 @@ showBkTime();
 $('#cloudBtn').onclick=()=>{renderSettings();$('#setDlg').showModal()};
 $('#setClose').onclick=()=>{LS.set('myName',$('#myName').value.trim());$('#setDlg').close();render()};
 function renderSettings(){
+  drawTheme();
   $('#myName').value=LS.get('myName')||'';
   const np='Notification' in window?Notification.permission:'unsupported';
   $('#notiBox').innerHTML=`<b>🔔 通知</b><div class="muted">${np==='granted'?'已開啟。排程發布時，這台裝置會跳出通知。':np==='denied'?'已被封鎖，請到瀏覽器／手機設定允許此網站通知。':np==='unsupported'?'此瀏覽器不支援通知（iPhone 需先「加入主畫面」再開啟）。':'尚未開啟。'}</div>
