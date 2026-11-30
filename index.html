@@ -630,9 +630,9 @@ let rTimer=null;
 function onData(c){if(c==='notices')checkNotices();clearTimeout(rTimer);rTimer=setTimeout(()=>{if(!location.hash.startsWith('#report/'))render()},150)}
 
 function projSwitch(){
-  const cp=proj(curProj),td=tasksOf(curProj,today()).filter(t=>t.published),tm=tasksOf(curProj,tomorrow());
+  const cp=proj(curProj),td=tasksOf(curProj,today()),tm=tasksOf(curProj,tomorrow());
   return `<section><div class="lhead"><p class="label">標案</p></div><div class="ppanel"><div class="pswitch">${projects().map(p=>{
-    const n=S.tasks.filter(t=>t.projectId===p.id&&t.date===today()&&t.published).length;
+    const n=S.tasks.filter(t=>t.projectId===p.id&&t.date===today()&&(t.published||isAdmin())).length;
     return `<button class="pbtn ${p.id===curProj?'on':''}" data-proj="${p.id}">${PROJ_ICON[p.id]||'<span class="pemoji">🏗️</span>'}<span><b>${esc(p.name)}</b><span class="num">今日 ${n} 項派工</span></span></button>`}).join('')}</div>
     <div class="pinfo"><div class="cur"><span class="muted" style="font-size:14px">目前標案：</span><b>${esc(cp.name)}</b></div>
     <dl><dt>今日派工</dt><dd class="num">未完成 ${td.filter(t=>progOf(t.id)<100).length} · 已完成 ${td.filter(t=>progOf(t.id)>=100).length}</dd>
@@ -642,13 +642,14 @@ function projSwitch(){
 let curCat=LS.get('curCat')||'task';
 function viewHome(){
   setTop('現場派工','標案 / 功能類別',false);setBar('');
-  const td=tasksOf(curProj,today()).filter(t=>t.published),tm=tasksOf(curProj,tomorrow());
+  const td=tasksOf(curProj,today()),tdDraft=td.filter(t=>!t.published).length,tm=tasksOf(curProj,tomorrow());
   const tmPub=tm.filter(t=>t.published).length,tmDraft=tm.length-tmPub,mats=matsOf(curProj);
   const notiAsk='Notification' in window&&Notification.permission==='default';
   const tn=lastNoticeOf(curProj,tomorrow());
-  const doneToday=td.filter(t=>progOf(t.id)>=100).length,noRep=td.filter(t=>!reportsOf(t.id).some(r=>ymd(new Date(r.at))===today())).length;
+  const doneToday=td.filter(t=>progOf(t.id)>=100).length,noRep=td.filter(t=>t.published&&!reportsOf(t.id).some(r=>ymd(new Date(r.at))===today())).length;
   $('#app').innerHTML=`
     ${notiAsk?`<button class="notice" id="askNoti">🔔 開啟通知，排程發布時立即收到提醒 ›</button>`:''}
+    ${tdDraft?`<button class="notice" data-go="day/${today()}">📝 今日有 ${tdDraft} 項草稿尚未發布，現場看不到，點此發布 ›</button>`:''}
     ${tn?`<button class="notice info" data-go="day/${tomorrow()}">📣 明日排程已發布（${fmtTs(tn.at).slice(5,16)}）· ${tmPub} 項 ›</button>`:''}
     ${projSwitch()}
     <section><p class="label">功能類別</p><div class="cseg" style="grid-template-columns:repeat(${isAdmin()?3:2},1fr)">
