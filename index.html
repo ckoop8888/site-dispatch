@@ -95,8 +95,7 @@ textarea{min-height:72px;resize:vertical}
 .cseg{display:grid;grid-template-columns:repeat(2,1fr);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--surface)}
 .cseg button{border:0;background:transparent;padding:16px 10px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:12px;min-height:96px}
 .cseg button .em{font-size:38px;line-height:1}.cseg button .em svg{width:52px;height:52px;display:block}
-.tcnt{background:var(--ng);color:#fff;border-radius:99px;padding:0 6px;font-size:11px;margin-left:4px;line-height:1.5}
-@media (max-width:640px){#trashBtn .tl{display:none}}
+.tcnt{background:var(--warn-bg);color:var(--warn);border-radius:6px;padding:1px 8px;font-size:12px;font-weight:700;margin-left:6px;line-height:1.5}
 .cseg button b{font-size:20px;display:block}
 .cseg button small{font-size:13px;color:var(--ink-2);display:block;text-align:center}
 .cseg button.on{background:var(--brand);color:var(--brand-ink)}
@@ -284,10 +283,8 @@ dialog::backdrop{background:rgba(10,20,28,.55)}
 <header class="topbar"><div class="topbar-in">
   <button class="iconbtn" id="backBtn" hidden aria-label="返回">‹ 返回</button>
   <h1 id="title">現場派工<span class="sub" id="subtitle"></span></h1>
-  <button class="iconbtn cloudchip" id="cloudBtn" hidden><span class="dot"></span><span id="cloudTxt"></span></button>
-  <button class="iconbtn" id="trashBtn" hidden aria-label="刪除暫存區">🗑<span class="tl"> 刪除暫存區</span><span class="tcnt num" id="trashCnt" hidden></span></button>
+  <button class="iconbtn cloudchip" id="cloudBtn" aria-label="同步狀態與設定"><span class="dot"></span><span id="cloudTxt"></span></button>
   <button class="iconbtn bkbtn" id="bkBtn" aria-label="備份"><b>備份</b><small class="num" id="bkTime">尚未備份</small></button>
-  <button class="iconbtn" id="setBtn" aria-label="設定">⚙</button>
 </div></header>
 <main id="app"></main>
 <div class="savebar" id="savebar" hidden><div class="savebar-in" id="savebarIn"></div></div>
@@ -549,14 +546,14 @@ const CLOUD_CONFIG={
   appId:"1:466688591848:web:36954ecf79da974cbac65d"
 };
 const FB_VER='10.12.2';
-const CLOUD_TXT={off:'',signedout:'未登入',syncing:'同步中',synced:'已同步',offline:'離線',error:'同步錯誤'};
+const CLOUD_TXT={off:'設定',signedout:'未登入',syncing:'同步中',synced:'已同步',offline:'離線',error:'同步錯誤'};
 const Cloud={
   fs:null,user:null,admin:false,unsub:[],state:'off',msg:'',
   get on(){return !!(this.fs&&this.user)},
   col(c){return this.fs.collection('dp_'+c)},
   seen(k){try{return new Set(JSON.parse(LS.get('dpseen_'+CLOUD_CONFIG.projectId+'_'+k)||'[]'))}catch(e){return new Set()}},
   keep(k,set){LS.set('dpseen_'+CLOUD_CONFIG.projectId+'_'+k,JSON.stringify([...set]))},
-  set(st,msg){this.state=st;this.msg=msg||'';const b=$('#cloudBtn');b.hidden=st==='off';b.dataset.s=st;$('#cloudTxt').textContent=CLOUD_TXT[st]||'';if($('#setDlg').open)renderSettings()},
+  set(st,msg){this.state=st;this.msg=msg||'';const b=$('#cloudBtn');b.hidden=false;b.dataset.s=st;$('#cloudTxt').textContent=CLOUD_TXT[st]||'';if($('#setDlg').open)renderSettings()},
   async init(){
     if(LS.get('cloudOff')==='1'||!CLOUD_CONFIG.apiKey){this.set('off');return}
     if(this.fs)return;
@@ -732,7 +729,6 @@ function drawTabs(r,a){
   $('#tabbarIn').innerHTML=tabs.map(([k,n,h,b])=>`<button class="${cur===k?'on':''}" data-tab="${h}" ${cur===k?'aria-current="page"':''}><svg viewBox="0 0 24 24">${TAB_IC[k]}</svg>${n}${b?`<span class="badge">${b}</span>`:''}</button>`).join('');
 }
 function drawTrashBtn(){const b=$('#trashBtn');if(!b)return;const show=canDispatch()||isAdmin();b.hidden=!show;const n=show?trashCount():0;$('#trashCnt').textContent=n?n:'';$('#trashCnt').hidden=!n}
-$('#trashBtn').onclick=()=>go('trash');
 function render(){
   drawTrashBtn();
   const h=decodeURIComponent(location.hash.slice(1));
@@ -758,7 +754,7 @@ function onData(c){if(c==='notices')checkNotices();if(c==='tasks'||c==='notices'
 
 function projSwitch(){
   const cp=proj(curProj),td=tasksOf(curProj,today()),tm=tasksOf(curProj,tomorrow());
-  return `<section><div class="lhead"><p class="label">標案</p></div><div class="ppanel"><div class="pswitch">${projects().map(p=>{
+  return `<section><div class="lhead"><p class="label">標案</p>${canDispatch()||isAdmin()?(n=>`<button class="btn small" id="trashBtn" data-go="trash" aria-label="刪除暫存區">🗑 刪除暫存區<span class="tcnt num" id="trashCnt" ${n?'':'hidden'}>${n||''}</span></button>`)(trashCount()):''}</div><div class="ppanel"><div class="pswitch">${projects().map(p=>{
     const n=S.tasks.filter(t=>t.projectId===p.id&&t.date===today()&&taskVisible(t)).length;
     return `<button class="pbtn ${p.id===curProj?'on':''}" data-proj="${p.id}">${PROJ_ICON[p.id]||'<span class="pemoji">🏗️</span>'}<span><b>${esc(p.name)}</b><span class="num">今日 ${n} 項派工</span></span></button>`}).join('')}</div>
     <div class="pinfo"><div class="cur"><span class="muted" style="font-size:14px">目前標案：</span><b>${esc(cp.name)}</b></div>
@@ -1485,7 +1481,6 @@ $('#bkIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)
   for(const ph of d.photos||[])if(ph&&ph.id&&!(await IDB.get('photos',ph.id))){await IDB.put('photos',ph);photoCache.set(ph.id,ph.data)}
   toast(`已匯入 ${n} 筆`);render()};
 showBkTime();
-$('#setBtn').onclick=()=>{renderSettings();$('#setDlg').showModal()};
 $('#cloudBtn').onclick=()=>{renderSettings();$('#setDlg').showModal()};
 $('#setClose').onclick=()=>{LS.set('myName',$('#myName').value.trim());$('#setDlg').close();render()};
 function renderSettings(){
