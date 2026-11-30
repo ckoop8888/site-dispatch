@@ -298,11 +298,11 @@ dialog::backdrop{background:rgba(10,20,28,.55)}
     <label class="field"><span>樓層</span><select name="floor" required></select></label>
   </div>
   <label class="field"><span>區域／位置（選填）</span><input type="text" name="area" placeholder="例：病房區、A~B / 3~5、頂板"></label>
-  <label class="field"><span>工作項目</span><textarea name="work" required placeholder="例：電纜架設、穿線"></textarea></label>
   <div class="fields">
     <div class="field"><span>系統</span><div id="tSysBox"></div></div>
     <div class="field"><span>負責人員（先選系統，可複選）</span><div class="msel" id="tStaffSel"><button type="button" id="tStaffBtn"></button><div class="opts" id="tStaffOpts" hidden></div></div></div>
   </div>
+  <label class="field"><span>工作項目</span><textarea name="work" required placeholder="例：電纜架設、穿線"></textarea></label>
   <label class="field"><span>工班／補充（選填）</span><input type="text" name="crew" list="crewList" placeholder="例：外包○○工程行、夜間施工"></label>
   <div class="fields" style="grid-template-columns:1fr 1fr">
     <label class="field"><span>預計人數・台籍</span><input type="number" name="headsTw" min="0" inputmode="numeric" placeholder="0"></label>
