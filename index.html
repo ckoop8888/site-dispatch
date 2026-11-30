@@ -252,6 +252,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .tabbar .badge{position:absolute;top:4px;left:calc(50% + 6px);min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:var(--accent);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;font-family:var(--mono)}
 /* 材料 */
 .mtab{width:100%;border-collapse:collapse;font-size:14px}
+.systag{display:inline-flex;align-items:center;border:1.5px solid var(--c);color:var(--c);border-radius:999px;padding:0 9px;font-size:12px;font-weight:700;line-height:1.65;white-space:nowrap;vertical-align:middle}
 .matlib>summary{display:flex;gap:10px;align-items:center;padding:6px 4px;cursor:pointer;list-style:none;font-size:16px}.matlib>summary::-webkit-details-marker{display:none}.matlib>summary::before{content:"▸";color:var(--ink-2);transition:transform .15s}.matlib[open]>summary::before{transform:rotate(90deg)}.matlib>summary .muted{margin-left:auto;font-size:13px}
 .matcat summary{display:flex;gap:10px;align-items:center;padding:10px 4px;cursor:pointer;list-style:none;font-size:16px}
 .matcat summary::-webkit-details-marker{display:none}
@@ -795,12 +796,16 @@ function viewHome(){
       <section><p class="label">今日派工 · 已完成（${done.length}）</p>${done.length?`<div class="list">${done.map(taskCard).join('')}</div>`:'<div class="empty">尚無已完成項目</div>'}</section>`})():''}
     ${!Cloud.on?`<p class="muted">目前為本機模式，資料只在這台裝置。要讓所有人收到排程、一起回報，請到「設定」用 Google 帳號登入雲端。</p>`:''}`;
 }
+/* 系統標籤（比照查驗 APP：系統顏色外框膠囊），後面接負責人員／工班 */
+function crewHTML(t){const g=t.sys;if(!g)return '👷 '+esc(t.crew||'');
+  const rest=String(t.crew||'').startsWith(g)?String(t.crew).slice(g.length).trim():String(t.crew||'');
+  return `<span class="systag" style="--c:${SYS_C[g]||OTHER_TILE}">${esc(g)}</span> ${esc(rest)}`}
 function taskCard(t){
   const r=lastRep(t.id),p=r?r.progress:0,todayRep=r&&ymd(new Date(r.at))===today();
   const st=!t.published?'<span class="chip na">草稿</span>':p>=100?'<span class="chip ok">完成</span>':r&&r.issue?'<span class="chip ng">異常</span>':todayRep?'<span class="chip ok">已回報</span>':t.date<=today()?'<span class="chip warn">未回報</span>':'<span class="chip na">待施工</span>';
   return `<button class="card" data-go="task/${t.id}">
     <div class="row"><span class="t grow">${esc(t.loc)}｜${esc(t.work.split('\n')[0])}</span>${st}</div>
-    <div class="m"><span>👷 ${esc(t.crew)}${t.heads?` · ${headsTxt(t)}`:''}</span>${r?`<span class="num">最近回報 ${fmtTs(r.at).slice(5,16)} ${esc(r.byName)}</span>`:''}${t.note?`<span>⚠ ${esc(t.note)}</span>`:''}</div>
+    <div class="m"><span>${crewHTML(t)}${t.heads?` · ${headsTxt(t)}`:''}</span>${r?`<span class="num">最近回報 ${fmtTs(r.at).slice(5,16)} ${esc(r.byName)}</span>`:''}${t.note?`<span>⚠ ${esc(t.note)}</span>`:''}</div>
     <div class="bar"><i style="width:${p}%"></i></div><div class="m num" style="justify-content:flex-end">${p}%</div></button>`;
 }
 /* ----- 總排程表（月曆） ----- */
@@ -1003,7 +1008,7 @@ function viewTask(id){
   $('#app').innerHTML=`
     <section class="panel">
       <div class="row"><b class="grow" style="font-size:17px">${esc(t.work)}</b>${t.published?'':'<span class="chip na">草稿</span>'}</div>
-      <div class="muted" style="margin-top:6px">📍 ${esc(t.loc)}　👷 ${esc(t.crew)}${t.heads?` · 預計 ${headsTxt(t)}`:''}</div>
+      <div class="muted" style="margin-top:6px">📍 ${esc(t.loc)}　${crewHTML(t)}${t.heads?` · 預計 ${headsTxt(t)}`:''}</div>
       ${t.note?`<div class="muted">⚠ ${esc(t.note)}</div>`:''}
       <div class="bar"><i style="width:${p}%"></i></div><div class="muted num" style="text-align:right">目前進度 ${p}%</div>
       ${canDispatch()?`<button class="btn small" id="editTask">編輯派工</button>`:''}
