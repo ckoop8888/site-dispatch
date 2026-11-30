@@ -1,0 +1,11 @@
+{
+  "name": "現場派工",
+  "short_name": "現場派工",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eef1f3",
+  "theme_color": "#1f3a4d",
+  "lang": "zh-Hant",
+  "icons": [{"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}]
+}
