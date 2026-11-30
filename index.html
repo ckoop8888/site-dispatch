@@ -1417,16 +1417,19 @@ function renderSettings(){
   if($('#signIn'))$('#signIn').onclick=()=>Cloud.signIn();
   if($('#signOut'))$('#signOut').onclick=()=>{if(confirm('登出雲端？'))Cloud.signOut()};
   if($('#cloudOn'))$('#cloudOn').onclick=()=>{LS.set('cloudOff','0');Cloud.init()};
-  const adm=Cloud.on&&Cloud.admin;
-  $('#memberBox').hidden=!adm;
-  if(adm)$('#memberBox').innerHTML=`<b>👥 人員名單</b><div class="muted">加入後，對方用該 Google 帳號登入就能看排程、回報、拍出貨單。</div>
-    <div class="muted">「協作者」可以解鎖已送出的回報，讓回報人修正。</div>
-    <div class="list">${S.members.map(m=>`<div class="row"><span class="grow">${esc(m.name||'')} ${m.role==='collab'?'<span class="chip ok">協作者</span>':''} <span class="muted">${esc(m.crew||'')} · ${esc(m.id)}</span></span><button class="btn small" data-collab="${esc(m.id)}">${m.role==='collab'?'取消協作者':'設為協作者'}</button><button class="btn small danger" data-delmem="${esc(m.id)}">移除</button></div>`).join('')||'<div class="muted">尚無人員</div>'}</div>
-    <div class="fields"><input type="email" id="memEmail" placeholder="Google 帳號 email"><input type="text" id="memName" placeholder="姓名"><input type="text" id="memCrew" placeholder="工班（例：電氣）"></div>
-    <button class="btn small" id="memAdd">加入</button>`;
+  /* 人員名單：管理者可加入／移除人員；管理者與協作者可設定協作者 */
+  const adm=Cloud.on&&Cloud.admin,col=Cloud.on&&isCollab();
+  $('#memberBox').hidden=!col;
+  if(col)$('#memberBox').innerHTML=`<b>👥 人員名單</b><div class="muted">${adm?'加入後，對方用該 Google 帳號登入就能看排程、回報、拍出貨單。':'您是協作者，可以設定其他人為協作者；加入或移除人員請找管理者。'}</div>
+    <div class="muted">「協作者」可以解鎖已送出的回報讓回報人修正，也可以設定協作者（僅管理者與協作者能設定）。</div>
+    <div class="list">${S.members.map(m=>`<div class="row"><span class="grow">${esc(m.name||'')} ${m.role==='collab'?'<span class="chip ok">協作者</span>':''} <span class="muted">${esc(m.crew||'')} · ${esc(m.id)}</span></span><button class="btn small" data-collab="${esc(m.id)}">${m.role==='collab'?'取消協作者':'設為協作者'}</button>${adm?`<button class="btn small danger" data-delmem="${esc(m.id)}">移除</button>`:''}</div>`).join('')||'<div class="muted">尚無人員</div>'}</div>
+    ${adm?`<div class="fields"><input type="email" id="memEmail" placeholder="Google 帳號 email"><input type="text" id="memName" placeholder="姓名"><input type="text" id="memCrew" placeholder="工班（例：電氣）"></div>
+    <button class="btn small" id="memAdd">加入</button>`:''}`;
+  if(col)document.querySelectorAll('[data-collab]').forEach(b=>b.onclick=async()=>{if(!isCollab())return toast('僅管理者或協作者可以設定');const m=S.members.find(x=>x.id===b.dataset.collab);if(!m)return;
+    if(m.role==='collab'&&Cloud.user&&m.id===String(Cloud.user.email).toLowerCase()&&!adm&&!confirm('取消自己的協作者身分後，就不能再解鎖回報或設定協作者。確定？'))return;
+    m.role=m.role==='collab'?'':'collab';await save('members',m);toast(m.role?'已設為協作者':'已取消協作者');renderSettings()});
   if(adm){$('#memAdd').onclick=async()=>{const em=$('#memEmail').value.trim().toLowerCase();if(!/^\S+@\S+\.\S+$/.test(em))return toast('請輸入正確的 email');await save('members',{id:em,name:$('#memName').value.trim(),crew:$('#memCrew').value.trim()});toast('已加入');renderSettings()};
-    document.querySelectorAll('[data-delmem]').forEach(b=>b.onclick=async()=>{if(confirm('移除 '+b.dataset.delmem+'？')){await removeDoc('members',b.dataset.delmem);renderSettings()}});
-    document.querySelectorAll('[data-collab]').forEach(b=>b.onclick=async()=>{const m=S.members.find(x=>x.id===b.dataset.collab);if(!m)return;m.role=m.role==='collab'?'':'collab';await save('members',m);toast(m.role?'已設為協作者':'已取消協作者');renderSettings()})}
+    document.querySelectorAll('[data-delmem]').forEach(b=>b.onclick=async()=>{if(confirm('移除 '+b.dataset.delmem+'？')){await removeDoc('members',b.dataset.delmem);renderSettings()}})}
   /* 空間資料（管理者上傳，與查驗 APP 同一份 JSON） */
   $('#roomBox').hidden=!isAdmin();
   if(isAdmin()){$('#roomBox').innerHTML=`<b>🗺️ 空間資料</b><div class="muted">派工單「空間」下拉選單與自動帶入軸線用。目前：${roomsSummary()}</div>
