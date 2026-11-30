@@ -72,6 +72,8 @@ service cloud.firestore {
       allow create: if member() && stamped();
       // 材料查驗：管理者與協作者標示已查驗／未查驗（只能改查驗欄位）
       allow update: if collab() && changedOnly(['inspected', 'inspBy', 'inspByEmail', 'inspAt', 'inspNote']);
+      // 刪除暫存區：管理者刪除時先標記，7 天內可復原
+      allow update: if admin() && changedOnly(['deleted', 'deletedBy']);
       allow delete: if admin();
     }
     match /dp_photos/{id} {

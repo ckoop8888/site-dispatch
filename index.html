@@ -94,7 +94,9 @@ textarea{min-height:72px;resize:vertical}
 .pinfo dt{color:var(--ink-2)}.pinfo dd{margin:0}
 .cseg{display:grid;grid-template-columns:repeat(2,1fr);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--surface)}
 .cseg button{border:0;background:transparent;padding:16px 10px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:12px;min-height:96px}
-.cseg button .em{font-size:38px;line-height:1}
+.cseg button .em{font-size:38px;line-height:1}.cseg button .em svg{width:52px;height:52px;display:block}
+.tcnt{background:var(--ng);color:#fff;border-radius:99px;padding:0 6px;font-size:11px;margin-left:4px;line-height:1.5}
+@media (max-width:640px){#trashBtn .tl{display:none}}
 .cseg button b{font-size:20px;display:block}
 .cseg button small{font-size:13px;color:var(--ink-2);display:block;text-align:center}
 .cseg button.on{background:var(--brand);color:var(--brand-ink)}
@@ -139,7 +141,7 @@ textarea{min-height:72px;resize:vertical}
 .clegend .ok::before{background:var(--ok)}.clegend .now::before{background:var(--accent)}.clegend .plan::before{background:#5f8de8}.clegend .ng::before{background:var(--ng)}
 @media (max-width:420px){.cd{min-height:58px;padding:3px 2px}.cd .cnt{font-size:15px}.msum b{font-size:19px}}
 .big:hover{border-color:var(--ink-2)}
-@media (max-width:520px){.cseg button{gap:8px;padding:14px 6px}.cseg button .em{font-size:32px}.cseg button b{font-size:18px}.big b{font-size:24px}.ppanel{padding:12px}}
+@media (max-width:520px){.cseg button{gap:8px;padding:14px 6px}.cseg button .em{font-size:32px}.cseg button .em svg{width:44px;height:44px}.cseg button b{font-size:18px}.big b{font-size:24px}.ppanel{padding:12px}}
 /* 工程人員 */
 .msel{position:relative}
 .msel>button{width:100%;min-height:42px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:9px 34px 9px 10px;text-align:left;cursor:pointer;position:relative}
@@ -282,6 +284,7 @@ dialog::backdrop{background:rgba(10,20,28,.55)}
   <button class="iconbtn" id="backBtn" hidden aria-label="返回">‹ 返回</button>
   <h1 id="title">現場派工<span class="sub" id="subtitle"></span></h1>
   <button class="iconbtn cloudchip" id="cloudBtn" hidden><span class="dot"></span><span id="cloudTxt"></span></button>
+  <button class="iconbtn" id="trashBtn" hidden aria-label="刪除暫存區">🗑<span class="tl"> 刪除暫存區</span><span class="tcnt num" id="trashCnt" hidden></span></button>
   <button class="iconbtn bkbtn" id="bkBtn" aria-label="備份"><b>備份</b><small class="num" id="bkTime">尚未備份</small></button>
   <button class="iconbtn" id="setBtn" aria-label="設定">⚙</button>
 </div></header>
@@ -465,7 +468,46 @@ async function save(col,v){
   const i=S[col].findIndex(x=>x.id===v.id);if(i>=0)S[col][i]=v;else S[col].push(v);
   await IDB.put(col,v);Cloud.push(col,v);
 }
-async function removeDoc(col,id){S[col]=S[col].filter(x=>x.id!==id);await IDB.del(col,id);Cloud.remove(col,id)}
+async function removeDoc(col,id){S[col]=S[col].filter(x=>x.id!==id);if(TR[col])TR[col]=TR[col].filter(x=>x.id!==id);await IDB.del(col,id);Cloud.remove(col,id)}
+/* 刪除暫存區（比照查驗 APP）：派工、進場紀錄、材料品項、工程人員刪除後先放暫存區，保留 7 天可復原，之後自動永久刪除 */
+const TRASH_DAYS=7,SOFT=new Set(['tasks','deliveries','materials','staff']),TR={tasks:[],deliveries:[],materials:[],staff:[]};
+const TR_NAME={tasks:'派工',deliveries:'進場紀錄',materials:'材料品項',staff:'工程人員'};
+function splitDel(c){if(!SOFT.has(c))return;const all=[...S[c],...TR[c]];S[c]=all.filter(x=>!x.deleted);TR[c]=all.filter(x=>x.deleted)}
+const canTrash=c=>c==='tasks'?canDispatch():isAdmin();
+const trashLeft=x=>Math.max(0,Math.ceil((x.deleted+TRASH_DAYS*864e5-Date.now())/864e5));
+const trashCount=()=>Object.keys(TR).reduce((n,c)=>n+(canTrash(c)?TR[c].length:0),0);
+async function setDeleted(col,x,del){
+  const f=del?{deleted:Date.now(),deletedBy:me().name}:{deleted:0,deletedBy:''};
+  if(col==='deliveries'){Object.assign(x,f);await IDB.put(col,x);if(Cloud.on)Cloud.col(col).doc(x.id).update(clean(f)).catch(e=>Cloud.fail(e))}
+  else{Object.assign(x,f);await save(col,x)}
+  splitDel(col);
+}
+async function softDelete(col,x){await setDeleted(col,x,true);toast(`已移到刪除暫存區（保留 ${TRASH_DAYS} 天）`)}
+async function restoreDel(col,x){await setDeleted(col,x,false);toast('已復原')}
+let purging=false;
+async function purgeTrash(){if(purging||(Cloud.on&&Cloud.state!=='synced'))return;purging=true;
+  try{const lim=Date.now()-TRASH_DAYS*864e5;for(const c of SOFT)if(canTrash(c))for(const x of TR[c].filter(x=>x.deleted<lim))await removeDoc(c,x.id)}finally{purging=false}}
+function trashDesc(c,x){
+  if(c==='tasks')return `${dLabel(x.date)}　${esc(x.loc)}｜${esc(String(x.work||'').split(NL)[0])}　<span class="muted">${esc(x.crew||'')}</span>`;
+  if(c==='deliveries')return `${esc(x.supplier||'（未填廠商）')}${x.docNo?'　單號 '+esc(x.docNo):''}　<span class="muted">${fmtTs(x.at).slice(0,16)} · ${(x.lines||[]).length} 項</span>`;
+  if(c==='materials')return `${esc(x.name)} <span class="muted">${esc(x.spec||'')}</span>`;
+  return `${esc(x.name)} <span class="muted">${esc(x.title||'')}</span>`;
+}
+function viewTrash(){
+  setTop('刪除暫存區',`保留 ${TRASH_DAYS} 天，之後自動永久刪除`,'');setBar('');
+  const cs=[...SOFT].filter(c=>canTrash(c)),n=cs.reduce((a,c)=>a+TR[c].length,0);
+  $('#app').innerHTML=!cs.length?'<div class="empty">只有管理者或協作者可以查看刪除暫存區</div>':!n?`<div class="empty">刪除暫存區是空的。<br>刪除的派工、進場紀錄、材料品項、工程人員會在這裡保留 ${TRASH_DAYS} 天。</div>`
+    :cs.filter(c=>TR[c].length).map(c=>`<section><p class="label">${TR_NAME[c]}（${TR[c].length}）</p><div class="list">${TR[c].slice().sort((a,b)=>b.deleted-a.deleted).map(x=>`<div class="card" style="cursor:default">
+      <div>${trashDesc(c,x)}</div>
+      <div class="m"><span>🗑 ${esc(x.deletedBy||'')} 於 ${fmtTs(x.deleted).slice(5,16)} 刪除</span><span class="chip ${trashLeft(x)<=1?'ng':'warn'}">剩 ${trashLeft(x)} 天</span></div>
+      <div class="row" style="margin-top:8px"><button class="btn small ok" data-restore="${c}|${x.id}">復原</button><button class="btn small danger" data-purge="${c}|${x.id}">永久刪除</button></div></div>`).join('')}</div></section>`).join('');
+}
+document.addEventListener('click',async e=>{
+  const r=e.target.closest('[data-restore]'),p=e.target.closest('[data-purge]');if(!r&&!p)return;
+  const [c,id]=(r||p).dataset[r?'restore':'purge'].split('|'),x=TR[c]&&TR[c].find(y=>y.id===id);if(!x||!canTrash(c))return;
+  if(r){await restoreDel(c,x)}else{if(!confirm('永久刪除後無法復原，確定？'))return;await removeDoc(c,id);toast('已永久刪除')}
+  render();
+});
 const photoCache=new Map();
 async function savePhoto(id,data){photoCache.set(id,data);await IDB.put('photos',{id,data});Cloud.pushPhoto(id,data)}
 async function getPhoto(id){
@@ -545,7 +587,7 @@ const Cloud={
     render();
   },
   apply(c,s){
-    const seen=this.seen(c),ids=new Set(),map=new Map(S[c].map(x=>[x.id,x]));
+    const seen=this.seen(c),ids=new Set(),map=new Map([...S[c],...(TR[c]||[])].map(x=>[x.id,x]));
     s.docs.forEach(d=>{const v=d.data({serverTimestamps:'estimate'});ids.add(d.id);
       if(v.serverAt&&v.serverAt.toMillis)v.serverAt=v.serverAt.toMillis();
       v._pending=d.metadata.hasPendingWrites||undefined;if(!v._pending)delete v._pending;
@@ -558,7 +600,7 @@ const Cloud={
       }
       ids.forEach(i=>seen.add(i));this.keep(c,seen);
     }
-    S[c]=[...map.values()];
+    S[c]=[...map.values()];splitDel(c);
     const pend=COLS.some(k=>S[k].some(x=>x._pending));
     this.set(navigator.onLine?(pend?'syncing':'synced'):'offline',pend?'有資料等待上傳':'');
     onData(c);
@@ -627,7 +669,7 @@ function localPlanReminder(){
   if(lastNoticeOf(curProj,d)){LS.set(k,'1');return}
   LS.set(k,'1');notify(`明日排程｜${proj(curProj).short||proj(curProj).name}`,`明天共 ${n} 項派工，請打開 APP 查看`,'dp-plan-'+d);
 }
-setInterval(()=>{autoPublish();localPlanReminder()},60000);
+setInterval(()=>{autoPublish();localPlanReminder();purgeTrash()},60000);
 const tasksOf=(pid,date)=>S.tasks.filter(t=>t.projectId===pid&&t.date===date&&taskVisible(t)).sort((a,b)=>(a.loc||'').localeCompare(b.loc||'','zh-Hant')||(a.created||0)-(b.created||0));
 const reportsOf=tid=>S.reports.filter(r=>r.taskId===tid).sort((a,b)=>b.at-a.at);
 const lastRep=tid=>reportsOf(tid)[0];
@@ -688,7 +730,10 @@ function drawTabs(r,a){
   const tabs=[['home','首頁','',0],['today','今日派工','day/'+today(),noRep],['tmr','總排程表','cal/'+today().slice(0,7),canDispatch()?dr:0],['mat','材料進場','mat',0],['staff','工程人員','staff',0]];
   $('#tabbarIn').innerHTML=tabs.map(([k,n,h,b])=>`<button class="${cur===k?'on':''}" data-tab="${h}" ${cur===k?'aria-current="page"':''}><svg viewBox="0 0 24 24">${TAB_IC[k]}</svg>${n}${b?`<span class="badge">${b}</span>`:''}</button>`).join('');
 }
+function drawTrashBtn(){const b=$('#trashBtn');if(!b)return;const show=canDispatch()||isAdmin();b.hidden=!show;const n=show?trashCount():0;$('#trashCnt').textContent=n?n:'';$('#trashCnt').hidden=!n}
+$('#trashBtn').onclick=()=>go('trash');
 function render(){
+  drawTrashBtn();
   const h=decodeURIComponent(location.hash.slice(1));
   const [r,a]=[h.split('/')[0],h.split('/').slice(1).join('/')];
   if(r!=='report'&&r!=='redit')clearInterval(render.clk);
@@ -698,6 +743,7 @@ function render(){
   if(r==='cal')return viewCal(a||today().slice(0,7));
   if(r==='task')return viewTask(a);
   if(r==='report')return viewReport(a);
+  if(r==='trash')return viewTrash();
   if(r==='redit'){const rp=S.reports.find(x=>x.id===a);if(!rp||!canFix(rp)){toast('此回報已上鎖');return go(rp?'task/'+rp.taskId:'')}return viewReport(rp.taskId,rp)}
   if(r==='mat')return viewMat();
   if(r==='staff')return viewStaff();
@@ -707,7 +753,7 @@ function render(){
 }
 /* 資料更新時：正在填寫回報就不重畫，以免打斷 */
 let rTimer=null;
-function onData(c){if(c==='notices')checkNotices();if(c==='tasks'||c==='notices'){clearTimeout(onData.ap);onData.ap=setTimeout(()=>{autoPublish();localPlanReminder()},2500)}clearTimeout(rTimer);rTimer=setTimeout(()=>{if(!/^#(report|redit)\//.test(location.hash))render()},150)}
+function onData(c){if(c==='notices')checkNotices();if(c==='tasks'||c==='notices'){clearTimeout(onData.ap);onData.ap=setTimeout(()=>{autoPublish();localPlanReminder();purgeTrash();drawTrashBtn()},2500)}clearTimeout(rTimer);rTimer=setTimeout(()=>{if(!/^#(report|redit)\//.test(location.hash))render()},150)}
 
 function projSwitch(){
   const cp=proj(curProj),td=tasksOf(curProj,today()),tm=tasksOf(curProj,tomorrow());
@@ -733,13 +779,13 @@ function viewHome(){
     ${tn?`<button class="notice info" data-go="day/${tomorrow()}">📣 明日排程已發布（${fmtTs(tn.at).slice(5,16)}）· ${tmPub} 項 ›</button>`:''}
     ${projSwitch()}
     <section><p class="label">功能類別</p><div class="cseg" style="grid-template-columns:repeat(${canDispatch()?3:2},1fr)">
-      ${canDispatch()?`<button type="button" data-addon="${today()}"><span class="em">📝</span><span><b>指派工作</b><small>新增派工給人員</small></span></button>`:''}
-      <button class="${curCat==='task'?'on':''}" data-cat="task"><span class="em">👷</span><span><b>派工排程</b><small class="num">今日 ${td.length} 項</small></span></button>
-      <button class="${curCat==='mat'?'on':''}" data-cat="mat"><span class="em">📦</span><span><b>材料進場</b><small class="num">${uninspOf(curProj).length?`未查驗 ${uninspOf(curProj).length} 筆`:arrivedOf(curProj).length?`已進場 ${arrivedOf(curProj).length} 項`:'尚無進場'}</small></span></button>
+      ${canDispatch()?`<button type="button" data-addon="${today()}"><span class="em"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="9" y="8" width="26" height="34" rx="5" fill="#fff6dc" stroke="#c98f5a" stroke-width="2.2"/><rect x="16" y="4.5" width="12" height="7" rx="2.5" fill="#f2b33d" stroke="#c98f5a" stroke-width="1.6"/><path d="M14 33h12M14 37h8" stroke="#e0c49a" stroke-width="2" stroke-linecap="round"/><circle cx="17.5" cy="22" r="2" fill="#2b3a4a"/><circle cx="26.5" cy="22" r="2" fill="#2b3a4a"/><circle cx="14" cy="25.5" r="2" fill="#f7a8b8"/><circle cx="30" cy="25.5" r="2" fill="#f7a8b8"/><path d="M19.5 25.5 Q22 28 24.5 25.5" fill="none" stroke="#2b3a4a" stroke-width="1.9" stroke-linecap="round"/><g transform="rotate(40 38 30)"><rect x="35" y="14" width="6" height="22" rx="2" fill="#f08a46" stroke="#b5562a" stroke-width="1.4"/><rect x="35" y="14" width="6" height="4" rx="1.5" fill="#f7a8b8" stroke="#b5562a" stroke-width="1.4"/><path d="M35 36 L38 42 L41 36 Z" fill="#ffe0c2" stroke="#b5562a" stroke-width="1.3" stroke-linejoin="round"/><path d="M37.2 40.2 L38 42 L38.8 40.2 Z" fill="#2b3a4a"/></g></svg></span><span><b>指派工作</b><small>新增派工給人員</small></span></button>`:''}
+      <button class="${curCat==='task'?'on':''}" data-cat="task"><span class="em"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 46 Q12 36 24 36 Q36 36 36 46 Z" fill="#f08a46" stroke="#b5562a" stroke-width="1.8"/><path d="M19 37 L21 46 M29 37 L27 46" stroke="#ffe66b" stroke-width="2.4"/><circle cx="24" cy="25" r="12" fill="#ffe0c2" stroke="#c98f5a" stroke-width="2"/><path d="M11.5 21 Q12 8.5 24 8.5 Q36 8.5 36.5 21 Z" fill="#f2b33d" stroke="#b07a12" stroke-width="2" stroke-linejoin="round"/><rect x="8.5" y="19.5" width="31" height="4" rx="2" fill="#f2b33d" stroke="#b07a12" stroke-width="1.8"/><rect x="22" y="9" width="4" height="10.5" rx="1.5" fill="#ffd25c" stroke="#b07a12" stroke-width="1.2"/><circle cx="19.5" cy="28" r="2" fill="#2b3a4a"/><circle cx="28.5" cy="28" r="2" fill="#2b3a4a"/><circle cx="16" cy="31.5" r="2" fill="#f7a8b8"/><circle cx="32" cy="31.5" r="2" fill="#f7a8b8"/><path d="M21.5 31.5 Q24 34 26.5 31.5" fill="none" stroke="#2b3a4a" stroke-width="1.9" stroke-linecap="round"/></svg></span><span><b>派工排程</b><small class="num">今日 ${td.length} 項</small></span></button>
+      <button class="${curCat==='mat'?'on':''}" data-cat="mat"><span class="em"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 17 L24 10 L41 17 L24 24 Z" fill="#f3cf9a" stroke="#8a6141" stroke-width="2" stroke-linejoin="round"/><path d="M7 17 V36 L24 43 V24 Z" fill="#e2ac6c" stroke="#8a6141" stroke-width="2" stroke-linejoin="round"/><path d="M41 17 V36 L24 43 V24 Z" fill="#d79a55" stroke="#8a6141" stroke-width="2" stroke-linejoin="round"/><path d="M15.5 13.5 L32.5 20.5 V26" fill="none" stroke="#c98f5a" stroke-width="3"/><circle cx="11.0" cy="30" r="2" fill="#2b3a4a"/><circle cx="20.0" cy="30" r="2" fill="#2b3a4a"/><circle cx="7.5" cy="33.5" r="2" fill="#f7a8b8"/><circle cx="23.5" cy="33.5" r="2" fill="#f7a8b8"/><path d="M13.0 33.5 Q15.5 36 18.0 33.5" fill="none" stroke="#2b3a4a" stroke-width="1.9" stroke-linecap="round"/><path d="M41 6 l1.2 2.6 2.6 1.2 -2.6 1.2 -1.2 2.6 -1.2 -2.6 -2.6 -1.2 2.6 -1.2 Z" fill="#ffd25c"/></svg></span><span><b>材料進場</b><small class="num">${uninspOf(curProj).length?`未查驗 ${uninspOf(curProj).length} 筆`:arrivedOf(curProj).length?`已進場 ${arrivedOf(curProj).length} 項`:'尚無進場'}</small></span></button>
     </div></section>
     ${curCat==='mat'?`<section><p class="label">材料進場 · 作業</p><div class="bigs">
       <label class="big" for="docIn"><b>拍出貨單</b><span>拍照自動辨識<br>品項數量累加</span></label>
-      <button class="big" data-go="mat"><b>進場紀錄</b><span class="num">${delivsOf(curProj).length?`未查驗 ${uninspOf(curProj).length} 筆 · 已查驗 ${delivsOf(curProj).length-uninspOf(curProj).length} 筆`:'尚無進場'}<br><small>品項清單 ${mats.length} 項可選取</small></span></button>
+      <button class="big" data-go="mat"><b>進場紀錄</b><span class="num">${delivsOf(curProj).length?`未查驗 ${uninspOf(curProj).length} 筆 · 已查驗 ${delivsOf(curProj).length-uninspOf(curProj).length} 筆`:'尚無進場'}</span></button>
     </div></section>`:`<section><p class="label">派工排程 · 依日期</p><div class="bigs">
       <button class="big" data-go="day/${today()}"><b>今日派工</b><span class="num">${dLabel(today()).replace(/（.*?）$/,'')}<br><span class="dsplit"><i class="ng">未完成 ${td.length-doneToday}</i><i class="ok">已完成 ${doneToday}</i></span></span></button>
       <button class="big" data-go="cal/${today().slice(0,7)}"><b>總排程表</b><span class="num">${today().slice(0,4)}/${+today().slice(5,7)} 月<br>本月 ${monthTasks(curProj,today().slice(0,7)).length} 項 · 明日 ${tmPub} 項</span></button>
@@ -946,7 +992,7 @@ $('#taskForm').addEventListener('submit',async e=>{
   if(location.hash.startsWith('#cal/')){calSel=t.date;if(location.hash==='#cal/'+t.date.slice(0,7))render();else go('cal/'+t.date.slice(0,7))}
   else if(location.hash==='#day/'+t.date||location.hash==='#task/'+t.id)render();else go('day/'+t.date);
 });
-$('#taskDel').onclick=async()=>{if(!canDispatch()||!editTask||!confirm('刪除這項派工？'))return;const d=editTask.date;$('#taskDlg').close('cancel');await removeDoc('tasks',editTask.id);toast('已刪除');go('day/'+d)};
+$('#taskDel').onclick=async()=>{if(!canDispatch()||!editTask||!confirm('刪除這項派工？'))return;const d=editTask.date;$('#taskDlg').close('cancel');await softDelete('tasks',editTask);toast('已刪除');go('day/'+d)};
 
 /* ----- 派工明細＋回報時間軸 ----- */
 function viewTask(id){
@@ -1144,7 +1190,7 @@ function viewDeliv(id){
       ${(d.lines||[]).map(l=>`<tr ${S.materials.some(m=>m.id===l.matId)?`data-go="matitem/${l.matId}" style="cursor:pointer"`:''}><td>${esc(l.name)}</td><td class="n">${fmtN(num(l.qty))} ${esc(l.unit||'')}</td></tr>`).join('')}</tbody></table></section>
     ${isAdmin()?'<button class="btn danger small" id="delDeliv" style="align-self:flex-start">刪除此筆（登錄錯誤時）</button>':''}`;
   hydratePhotos();
-  if($('#delDeliv'))$('#delDeliv').onclick=async()=>{if(!confirm('刪除這筆進場紀錄？已進場數量會一併扣除。'))return;await removeDoc('deliveries',d.id);toast('已刪除');go('mat')};
+  if($('#delDeliv'))$('#delDeliv').onclick=async()=>{if(!confirm('刪除這筆進場紀錄？已進場數量會一併扣除（7 天內可在刪除暫存區復原）。'))return;await softDelete('deliveries',d);go('mat')};
   if($('#doInsp'))$('#doInsp').onclick=async()=>{const note=prompt('標示為已查驗。備註（選填，例：查驗表編號、合格）：','');if(note===null)return;const m=me();
     await updateDeliv(d,{inspected:true,inspBy:m.name,inspByEmail:m.email||'',inspAt:Date.now(),inspNote:note.trim()});toast('已標示為已查驗');render()};
   if($('#uninsp'))$('#uninsp').onclick=async()=>{if(!confirm('改回未查驗？'))return;await updateDeliv(d,{inspected:false});toast('已改回未查驗');render()};
@@ -1159,7 +1205,7 @@ $('#matForm').addEventListener('submit',async e=>{if(!e.submitter||e.submitter.v
   const m=editMat||{id:uid(),projectId:curProj,created:Date.now()};
   Object.assign(m,{name:f.name.value.trim(),spec:f.spec.value.trim(),unit:f.unit.value.trim(),plan:num(f.plan.value),alias:f.alias.value.trim(),cat:f.cat.value,brand:f.brand.value.trim()});
   await save('materials',m);toast('已儲存');render()});
-$('#matDel').onclick=async()=>{if(!editMat||!confirm('刪除此品項？'))return;$('#matDlg').close('cancel');await removeDoc('materials',editMat.id);go('mat')};
+$('#matDel').onclick=async()=>{if(!editMat||!confirm('刪除此品項？'))return;$('#matDlg').close('cancel');await softDelete('materials',editMat);go('mat')};
 
 /* ----- 工程人員 ----- */
 const TITLES=['經理','副理','主任','副主任','工程師','組長','領班','班長','管理員','助理'],SYSTEMS=['電氣','空調','給排水','弱電','消防'];
@@ -1271,7 +1317,7 @@ $('#staffForm').addEventListener('submit',async e=>{if(!e.submitter||e.submitter
   const x=editStaff||{id:uid(),created:Date.now()};
   Object.assign(x,{name:f.name.value.trim(),title:f.title.value,systems:[...staffPick],phone:f.phone.value.trim(),proj:f.proj.value,note:f.note.value.trim()});
   await save('staff',x);toast('已儲存');render()});
-$('#staffDel').onclick=async()=>{if(!editStaff||!confirm('刪除 '+editStaff.name+'？'))return;$('#staffDlg').close('cancel');await removeDoc('staff',editStaff.id);render()};
+$('#staffDel').onclick=async()=>{if(!editStaff||!confirm('刪除 '+editStaff.name+'？'))return;$('#staffDlg').close('cancel');await softDelete('staff',editStaff);render()};
 
 /* ----- 出貨單 OCR（Tesseract.js，在手機上辨識，不上傳第三方） ----- */
 let ocr=null,tessWorker=null;
@@ -1478,7 +1524,7 @@ function renderSettings(){
 
 /* ================= 啟動 ================= */
 (async()=>{
-  try{await IDB.open();for(const c of COLS)S[c]=await IDB.all(c)}catch(e){toast('本機儲存無法使用：'+e.message,4000)}
+  try{await IDB.open();for(const c of COLS){S[c]=await IDB.all(c);splitDel(c)}}catch(e){toast('本機儲存無法使用：'+e.message,4000)}
   if(!projects().some(p=>p.id===curProj))curProj=projects()[0].id;
   render();
   if('serviceWorker' in navigator&&location.protocol!=='file:'){try{swReg=await navigator.serviceWorker.register('sw.js')}catch(e){}}
