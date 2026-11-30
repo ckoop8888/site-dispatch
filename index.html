@@ -125,7 +125,8 @@ textarea{min-height:72px;resize:vertical}
 .cd.we .dn{color:var(--ng)}
 .cd .cnt{font-size:17px;font-weight:700;line-height:1.1}.cd .cnt small{font-size:10px;font-weight:400;margin-left:1px}
 .cd .sysl{display:flex;flex-direction:column;gap:2px;align-self:stretch;margin-top:2px;min-width:0}.cd .sr{display:flex;align-items:center;gap:3px;min-width:0}.cd .sr em{font-style:normal;font-size:10px;line-height:1.15;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.cd .sysl i{font-style:normal;background:var(--c);color:#fff;font-size:10px;font-weight:700;line-height:1;border-radius:4px;padding:2px 3px;white-space:nowrap}.cd .sysl b{font-size:9px;margin-left:1px}
-.cd .pg{font-size:10px;color:var(--ink-2)}
+.cd .pg{font-size:11px;color:var(--ink-2);display:flex;gap:4px;flex-wrap:wrap;justify-content:center;font-weight:700}.cd .pg i{font-style:normal}
+.cd .pg .pok{color:var(--ok)}.cd .pg .png{color:var(--ng)}.cd .pg .pna{color:var(--ink-2);font-weight:400}
 .cd.ok{border-top-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--surface))}
 .cd.now{border-top-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--surface))}
 .cd.plan{border-top-color:#5f8de8;background:color-mix(in srgb,#5f8de8 12%,var(--surface))}
@@ -784,7 +785,7 @@ function viewCal(ym){
     const sf={};for(const t of l){const g=t.sys||'其他';(sf[g]??=new Set()).add(floorOf(t))}
     const dots=[...SYSTEMS,'其他'].filter(g=>sf[g]).map(g=>`<span class="sr"><i style="--c:${SYS_C[g]||OTHER_TILE}">${SYS_AB[g]}</i><em>${esc([...sf[g]].filter(Boolean).sort(floorCmp).join('、'))}</em></span>`).join('');
     const done=l.filter(t=>progOf(t.id)>=100).length;
-    cells.push(`<button class="cd ${st} ${ds===today()?'today':''} ${ds===calSel?'sel':''} ${[0,6].includes(new Date(ds+'T00:00:00').getDay())?'we':''}" data-cal="${ds}"><span class="dn">${d}</span>${l.length?`<span class="sysl">${dots}</span>${done&&done<l.length?`<span class="pg num">${done}/${l.length}</span>`:''}`:''}</button>`)}
+    cells.push(`<button class="cd ${st} ${ds===today()?'today':''} ${ds===calSel?'sel':''} ${[0,6].includes(new Date(ds+'T00:00:00').getDay())?'we':''}" data-cal="${ds}"><span class="dn">${d}</span>${l.length?`<span class="sysl">${dots}</span><span class="pg num">${done?`<i class="pok">完${done}</i>`:''}${l.length-done?`<i class="${ds<=today()?'png':'pna'}">未${l.length-done}</i>`:''}</span>`:''}</button>`)}
   const done=all.filter(t=>progOf(t.id)>=100).length,undone=all.length-done,late=all.filter(t=>t.date<today()&&progOf(t.id)<100).length;
   const workDays=Object.keys(by).length,sel=by[calSel]||[];
   const sysCount=[...SYSTEMS,'其他'].map(g=>[g,every.filter(t=>(t.sys||'其他')===g).length]).filter(([g,n])=>n||g===calSys);
