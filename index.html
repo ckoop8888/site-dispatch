@@ -469,32 +469,36 @@ async function save(col,v){
 }
 async function removeDoc(col,id){S[col]=S[col].filter(x=>x.id!==id);if(TR[col])TR[col]=TR[col].filter(x=>x.id!==id);await IDB.del(col,id);Cloud.remove(col,id)}
 /* 刪除暫存區（比照查驗 APP）：派工、進場紀錄、材料品項、工程人員刪除後先放暫存區，保留 7 天可復原，之後自動永久刪除 */
-const TRASH_DAYS=7,SOFT=new Set(['tasks','deliveries','materials','staff']),TR={tasks:[],deliveries:[],materials:[],staff:[]};
-const TR_NAME={tasks:'派工',deliveries:'進場紀錄',materials:'材料品項',staff:'工程人員'};
-function splitDel(c){if(!SOFT.has(c))return;const all=[...S[c],...TR[c]];S[c]=all.filter(x=>!x.deleted);TR[c]=all.filter(x=>x.deleted)}
-const canTrash=c=>c==='tasks'?canDispatch():isAdmin();
+const TRASH_DAYS=7,SOFT=new Set(['tasks','reports','deliveries','materials','staff']),TR={tasks:[],reports:[],deliveries:[],materials:[],staff:[]};
+const TR_NAME={tasks:'派工',reports:'進度回報',deliveries:'進場紀錄',materials:'材料品項',staff:'工程人員'};
+function splitDel(c){if(!SOFT.has(c))return;const all=[...new Map([...TR[c],...S[c]].map(x=>[x.id,x])).values()];/* 依 id 去重 */S[c]=all.filter(x=>!x.deleted);TR[c]=all.filter(x=>x.deleted)}
+const canTrash=c=>c==='tasks'||c==='reports'?canDispatch():isAdmin();
 const trashLeft=x=>Math.max(0,Math.ceil((x.deleted+TRASH_DAYS*864e5-Date.now())/864e5));
-const trashCount=()=>Object.keys(TR).reduce((n,c)=>n+(canTrash(c)?TR[c].length:0),0);
+const trashCount=()=>Object.keys(TR).filter(c=>c!=='reports').reduce((n,c)=>n+(canTrash(c)?TR[c].length:0),0);  // 回報跟著派工，不另計
 async function setDeleted(col,x,del){
   const f=del?{deleted:Date.now(),deletedBy:me().name}:{deleted:0,deletedBy:''};
-  if(col==='deliveries'){Object.assign(x,f);await IDB.put(col,x);if(Cloud.on)Cloud.col(col).doc(x.id).update(clean(f)).catch(e=>Cloud.fail(e))}
+  if(col==='deliveries'||col==='reports'){Object.assign(x,f);await IDB.put(col,x);if(Cloud.on)Cloud.col(col).doc(x.id).update(clean(f)).catch(e=>Cloud.fail(e))}
   else{Object.assign(x,f);await save(col,x)}
   splitDel(col);
 }
-async function softDelete(col,x){await setDeleted(col,x,true);toast(`已移到刪除暫存區（保留 ${TRASH_DAYS} 天）`)}
-async function restoreDel(col,x){await setDeleted(col,x,false);toast('已復原')}
+async function softDelete(col,x){
+  let n=0;if(col==='tasks')for(const r of S.reports.filter(r=>r.taskId===x.id)){await setDeleted('reports',r,true);n++}
+  await setDeleted(col,x,true);toast(`已移到刪除暫存區（保留 ${TRASH_DAYS} 天）${n?`，含 ${n} 筆回報`:''}`)}
+async function restoreDel(col,x){
+  if(col==='tasks')for(const r of TR.reports.filter(r=>r.taskId===x.id))await setDeleted('reports',r,false);
+  await setDeleted(col,x,false);toast('已復原')}
 let purging=false;
 async function purgeTrash(){if(purging||(Cloud.on&&Cloud.state!=='synced'))return;purging=true;
   try{const lim=Date.now()-TRASH_DAYS*864e5;for(const c of SOFT)if(canTrash(c))for(const x of TR[c].filter(x=>x.deleted<lim))await removeDoc(c,x.id)}finally{purging=false}}
 function trashDesc(c,x){
-  if(c==='tasks')return `${dLabel(x.date)}　${esc(x.loc)}｜${esc(String(x.work||'').split(NL)[0])}　<span class="muted">${esc(x.crew||'')}</span>`;
+  if(c==='tasks'){const k=TR.reports.filter(r=>r.taskId===x.id).length;return `${dLabel(x.date)}　${esc(x.loc)}｜${esc(String(x.work||'').split(NL)[0])}　<span class="muted">${esc(x.crew||'')}</span>${k?`　<span class="chip na">含 ${k} 筆回報</span>`:''}`}
   if(c==='deliveries')return `${esc(x.supplier||'（未填廠商）')}${x.docNo?'　單號 '+esc(x.docNo):''}　<span class="muted">${fmtTs(x.at).slice(0,16)} · ${(x.lines||[]).length} 項</span>`;
   if(c==='materials')return `${esc(x.name)} <span class="muted">${esc(x.spec||'')}</span>`;
   return `${esc(x.name)} <span class="muted">${esc(x.title||'')}</span>`;
 }
 function viewTrash(){
   setTop('刪除暫存區',`保留 ${TRASH_DAYS} 天，之後自動永久刪除`,'');setBar('');
-  const cs=[...SOFT].filter(c=>canTrash(c)),n=cs.reduce((a,c)=>a+TR[c].length,0);
+  const cs=[...SOFT].filter(c=>c!=='reports'&&canTrash(c)),n=cs.reduce((a,c)=>a+TR[c].length,0);
   $('#app').innerHTML=!cs.length?'<div class="empty">只有管理者或協作者可以查看刪除暫存區</div>':!n?`<div class="empty">刪除暫存區是空的。<br>刪除的派工、進場紀錄、材料品項、工程人員會在這裡保留 ${TRASH_DAYS} 天。</div>`
     :cs.filter(c=>TR[c].length).map(c=>`<section><p class="label">${TR_NAME[c]}（${TR[c].length}）</p><div class="list">${TR[c].slice().sort((a,b)=>b.deleted-a.deleted).map(x=>`<div class="card" style="cursor:default">
       <div>${trashDesc(c,x)}</div>
@@ -504,7 +508,7 @@ function viewTrash(){
 document.addEventListener('click',async e=>{
   const r=e.target.closest('[data-restore]'),p=e.target.closest('[data-purge]');if(!r&&!p)return;
   const [c,id]=(r||p).dataset[r?'restore':'purge'].split('|'),x=TR[c]&&TR[c].find(y=>y.id===id);if(!x||!canTrash(c))return;
-  if(r){await restoreDel(c,x)}else{if(!confirm('永久刪除後無法復原，確定？'))return;await removeDoc(c,id);toast('已永久刪除')}
+  if(r){await restoreDel(c,x)}else{if(!confirm('永久刪除後無法復原，確定？'))return;if(c==='tasks')for(const rp of TR.reports.filter(rp=>rp.taskId===id))await removeDoc('reports',rp.id);await removeDoc(c,id);toast('已永久刪除')}
   render();
 });
 const photoCache=new Map();
@@ -916,7 +920,7 @@ function openTask(t,date){
   $('#taskDlgT').textContent=t?'編輯派工':'新增派工';
   f.date.value=t?t.date:date;{const fl=FLOORS[curProj]||[];const m=t&&fl.find(x=>t.loc===x||String(t.loc||'').startsWith(x+' '));f.floor.innerHTML='<option value="">請選擇樓層</option>'+[...fl,'全區','其他'].map(x=>`<option>${x}</option>`).join('');f.floor.value=t?(t.floor||m||(t.loc?'其他':'')):'';
     const sp=t?(t.floor!=null?t.space||'':(m?t.loc.slice(m.length).trim():t.loc||'')):'';f.pos.value=t?t.pos||'':'';posAuto=false;drawSpace(sp)}f.work.value=t?t.work:'';f.headsTw.value=t?(t.headsTw!=null?(t.headsTw||''):(t.heads||'')):'';f.headsFw.value=t&&t.headsFw||'';f.note.value=t?t.note||'':'';
-  const hasRep=t&&reportsOf(t.id).length;$('#taskDel').hidden=!t||hasRep;
+  $('#taskDel').hidden=!t;
   const crews=[...new Set([...S.tasks.map(x=>x.extra),...S.members.map(x=>[x.crew,x.name].filter(Boolean).join(' '))].filter(Boolean))];
   $('#crewList').innerHTML=crews.map(c=>`<option value="${esc(c)}">`).join('');
   tSys=t?t.sys||'':'';tStaff=t?[...(t.staff||[])]:[];f.crew.value=t?(t.sys?t.extra||'':t.crew||''):'';
@@ -994,7 +998,9 @@ $('#taskForm').addEventListener('submit',async e=>{
   if(location.hash.startsWith('#cal/')){calSel=t.date;if(location.hash==='#cal/'+t.date.slice(0,7))render();else go('cal/'+t.date.slice(0,7))}
   else if(location.hash==='#day/'+t.date||location.hash==='#task/'+t.id)render();else go('day/'+t.date);
 });
-$('#taskDel').onclick=async()=>{if(!canDispatch()||!editTask||!confirm('刪除這項派工？'))return;const d=editTask.date;$('#taskDlg').close('cancel');await softDelete('tasks',editTask);toast('已刪除');go('day/'+d)};
+$('#taskDel').onclick=async()=>{if(!canDispatch()||!editTask)return;const k=reportsOf(editTask.id).length;if(!confirm(`刪除這項派工？${k?`
+底下 ${k} 筆進度回報會一起移到刪除暫存區。`:''}
+7 天內可在刪除暫存區復原。`))return;const d=editTask.date;$('#taskDlg').close('cancel');await softDelete('tasks',editTask);go('day/'+d)};
 
 /* ----- 派工明細＋回報時間軸 ----- */
 function viewTask(id){

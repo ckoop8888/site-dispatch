@@ -53,7 +53,9 @@ service cloud.firestore {
         && request.resource.data.unlocked == false
         && request.resource.data.photos.size() > 0
         && request.resource.data.edits.size() == resource.data.get('edits', []).size() + 1;
-      allow delete: if false;
+      // 派工刪除時回報一起移到刪除暫存區（管理者、協作者），7 天後永久刪除；平常不能單獨刪除
+      allow update: if collab() && changedOnly(['deleted', 'deletedBy']);
+      allow delete: if collab() && resource.data.get('deleted', 0) > 0;
     }
     // 空間資料（派工單空間下拉）：管理者上傳
     match /dp_meta/{id} { allow read: if member(); allow write: if admin(); }
