@@ -1,0 +1,59 @@
+rules_version = '2';
+// 「現場派工」專用 Firebase 專案的規則（與查驗 APP 分開，互不影響）。
+// 貼到派工專案的 Firestore →「規則」，整份取代後按「發布」。
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function email() { return request.auth.token.email.lower(); }
+
+    // 管理者：可排程、發布、管理工程人員／材料／人員名單（可填多位，權限相同）
+    function admin() {
+      return signed() && email() in ['ckoop8888@gmail.com'];
+    }
+    // 現場人員：由管理者在 APP「設定 → 人員名單」加入
+    function member() {
+      return admin() || (signed() && exists(/databases/$(database)/documents/dp_members/$(email())));
+    }
+    function stamped() {
+      let d = request.resource.data;
+      return d.serverAt == request.time
+        && d.byEmail == request.auth.token.email
+        && d.at is int
+        && d.at <= request.time.toMillis() + 300000;
+    }
+
+    match /dp_admin/{id}    { allow read: if admin(); allow write: if false; }
+    match /dp_members/{id}  { allow read: if member(); allow write: if admin(); }
+    match /dp_projects/{id} { allow read: if member(); allow write: if admin(); }
+    match /dp_tasks/{id}    { allow read: if member(); allow write: if admin(); }
+    match /dp_staff/{id}    { allow read: if member(); allow write: if admin(); }
+
+    match /dp_reports/{id} {
+      allow read: if member();
+      allow create: if member() && stamped() && request.resource.data.photos.size() > 0;
+      allow update, delete: if false;
+    }
+    match /dp_notices/{id} {
+      allow read: if member();
+      allow create: if admin() && stamped();
+      allow update: if false;
+      allow delete: if admin();
+    }
+    match /dp_materials/{id} {
+      allow read, create: if member();
+      allow update, delete: if admin();
+    }
+    match /dp_deliveries/{id} {
+      allow read: if member();
+      allow create: if member() && stamped();
+      allow update: if false;
+      allow delete: if admin();
+    }
+    match /dp_photos/{id} {
+      allow read: if member();
+      allow create: if member() && request.resource.data.byEmail == request.auth.token.email;
+      allow update: if false;
+      allow delete: if admin();
+    }
+  }
+}

@@ -481,13 +481,13 @@ async function stampPhoto(file,lines,M=1600){
 function tooOld(file){return file.lastModified&&Date.now()-file.lastModified>MAX_AGE_MIN*60000}
 
 /* ================= 雲端同步（Firebase，與查驗 APP 同一專案） ================= */
-const CLOUD_CONFIG={ // 請填入自己的 Firebase 專案設定；留空則只存本機
-  apiKey:"",
-  authDomain:"",
-  projectId:"local",
-  storageBucket:"",
-  messagingSenderId:"",
-  appId:""
+const CLOUD_CONFIG={
+  apiKey:"AIzaSyBzbkWm5K6Vgz8k9UcK-uXRY2v63rS0Ous",
+  authDomain:"site-dispatch-b18b0.firebaseapp.com",
+  projectId:"site-dispatch-b18b0",
+  storageBucket:"site-dispatch-b18b0.firebasestorage.app",
+  messagingSenderId:"466688591848",
+  appId:"1:466688591848:web:36954ecf79da974cbac65d"
 };
 const FB_VER='10.12.2';
 const CLOUD_TXT={off:'',signedout:'未登入',syncing:'同步中',synced:'已同步',offline:'離線',error:'同步錯誤'};
