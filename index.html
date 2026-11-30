@@ -966,6 +966,54 @@ $('#matDel').onclick=async()=>{if(!editMat||!confirm('刪除此品項？'))retur
 
 /* ----- 工程人員 ----- */
 const TITLES=['經理','副理','主任','副主任','工程師','組長','領班','班長','管理員','助理'],SYSTEMS=['電氣','空調','給排水','弱電','消防'];
+/* 機電組織表（不含土建、室裝）。欄位：名字, 職稱, 系統（/ 分隔）, 標案（med2 / dorm / 空白=全部）, 備註
+   以固定 id「org-名字」建立，重複匯入只補缺的人，不會覆蓋已修改的資料 */
+const ORG_ROSTER=`石靚棠,副理,給排水,,水系統、材審
+吳添福,經理,空調,,空調系統
+陳燕宗,經理,電氣,,電系統＆追加（代理人）
+程思睿,副理,弱電,,圖管、弱電系統
+楊順良,經理,,,機電繪圖
+李嘉彬,主任,消防/給排水/電氣,,消防水電（醫療氣體、氣送）
+李嘉容,副主任,消防/給排水/電氣,,消防水電（醫療氣體、氣送）
+呂禮杰,主任,空調,,空調系統
+陳品樺,主任,電氣/給排水,,機水電
+陳國和,工程師,,,材審
+程盟凱,工程師,,,材審
+申宏興,管理員,,,材審
+賴芸宣,助理,,,材審
+林谷鴻,主任,弱電,,弱電系統
+王懷信,組長,空調/消防,,空調水、消防水
+黃智昇,組長,空調/消防,,空調水、消防水
+林建良,,空調,,空調系統
+吳錦南,,消防,,消防系統
+蔡安邦,組長,電氣,,電系統
+李澤洋,,電氣,,電系統
+詹智雄,,電氣,,電系統
+許家瑋,,電氣,,電系統（追加）
+胡進明,組長,給排水,,水系統；職務宿舍組長
+陳慶豪,,給排水,,水系統
+陳東豪,,給排水,,水系統
+范振倫,,,dorm,職務宿舍
+黃新東,,,dorm,職務宿舍
+黃旭弘,領班,消防,,空調、消防領班
+張能傑,領班,空調,,空調、消防領班
+李志明,領班,空調,,空調、消防領班
+林詠富,領班,消防,,空調、消防領班
+黃安龍,領班,,,電銲（空調、消防領班）
+李坤練,領班,電氣,,水電領班
+吳介民,領班,電氣,,水電領班
+游傳焰,領班,給排水,,水電領班；職務宿舍
+鄭鴻傑,領班,電氣/給排水,,水電領班
+陳婉娸,,,,內業
+陳怡慧,,,,機電繪圖
+楊公孫,班長,電氣,med2,（二期）電
+曾進海,班長,給排水,med2,（二期）水
+武文鐵,班長,電氣/給排水,dorm,（宿舍）水電`.split('\n').map(l=>{const [name,title,sys,pj,note]=l.split(',');
+  return {id:'org-'+name,name,title,systems:sys?sys.split('/'):[],proj:pj?'p-nycuh-'+pj:'',phone:'',note}});
+const orgMissing=()=>ORG_ROSTER.filter(o=>!S.staff.some(x=>x.id===o.id||x.name===o.name));
+async function importOrg(){const l=orgMissing();if(!l.length)return toast('組織表人員都已建立');
+  if(!confirm(`從機電組織表匯入 ${l.length} 位工程人員？\n（已存在的同名人員會略過，不會覆蓋）`))return;
+  for(const o of l)await save('staff',{...o,created:Date.now()});toast(`已匯入 ${l.length} 位`);render()}
 let staffSys=LS.get('staffSys')||'',staffTitle=LS.get('staffTitle')||'';
 const SYS_C={'電氣':'#e3a22c','空調':'#2fb3c8','給排水':'#5f8de8','弱電':'#9b7be6','消防':'#ec6b62'},OTHER_TILE='#e46aa3';
 const OTHER_C=['#2fa36b','#d9661f','#c2569b','#6b8a9c','#a0782c','#4f9d9d'];
@@ -1001,8 +1049,10 @@ function viewStaff(){
     </section>
     <section><div class="lhead"><p class="label">人員名單（${all.filter(x=>!staffSys||(staffSys==='其他'?!(x.systems||[]).length:(x.systems||[]).includes(staffSys))).length}）</p>${staffSys||staffTitle?'<button class="btn small" id="fClear">✕ 清除篩選</button>':''}</div>${boxes?`<div class="sysgrid">${boxes}</div>`:`<div class="empty">${everyone.length?'沒有符合篩選條件的人員':`還沒有工程人員。${isAdmin()?'按下方「新增人員」開始建立。':''}`}</div>`}</section>`;
   if($('#fClear'))$('#fClear').onclick=()=>{staffSys=staffTitle='';LS.set('staffSys','');LS.set('staffTitle','');render()};
-  setBar(isAdmin()?'<span class="grow">可依職稱、系統分類</span><button class="btn primary" id="addStaff">＋ 新增人員</button>':'');
+  const om=isAdmin()?orgMissing().length:0;
+  setBar(isAdmin()?`<span class="grow">可依職稱、系統分類</span>${om?`<button class="btn" id="impOrg">匯入組織表（${om} 位）</button>`:''}<button class="btn primary" id="addStaff">＋ 新增人員</button>`:'');
   if($('#addStaff'))$('#addStaff').onclick=()=>openStaff(null);
+  if($('#impOrg'))$('#impOrg').onclick=importOrg;
 }
 let editStaff=null,staffPick=[];
 function drawSysSel(){const b=$('#sysBtn');b.textContent=staffPick.length?staffPick.join('、'):'請選擇（可複選）';b.classList.toggle('ph',!staffPick.length);
