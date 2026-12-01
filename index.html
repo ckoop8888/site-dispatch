@@ -276,7 +276,8 @@ dialog::backdrop{background:rgba(10,20,28,.55)}
 .dlg h2{margin:0;font-size:18px}
 .mtr{margin:-4px 0 10px;padding:8px 12px;border-radius:8px;background:color-mix(in srgb,var(--ok) 12%,var(--surface));color:var(--ok);font-weight:700}
 .btn.nw{white-space:nowrap}
-@media (max-width:560px){.btn .lg{display:none}}
+.btn .sm{display:none}
+@media (max-width:560px){.btn .lg{display:none}.btn .sm{display:inline}}
 .pick2{display:flex;gap:8px}
 .cpick{position:relative;flex:1;min-width:0}
 .cpbtn{width:100%;min-height:42px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:9px 34px 9px 12px;text-align:left;cursor:pointer;position:relative;color:inherit;font-size:15px}
@@ -1387,19 +1388,27 @@ async function exportMatXlsx(){const b=$('#expMat');b.disabled=true;const t0=b.i
       a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}toast(`已匯出 ${sum.length} 個品項、${det.length} 筆明細`)}
   catch(e){console.error(e);alert('匯出失敗：'+(e.message||e)+'\n第一次匯出需要網路連線')}
   finally{b.disabled=false;b.innerHTML=t0}}
+let matSysSel=LS.get('matSysSel')||'';
+/* 已進場材料依系統分組（複選系統的品項會出現在各系統；沒指定系統歸「未指定」） */
+function matSysGroups(list){const by={};for(const m of list){const ss=String(matSys(m)||'').split('＋').filter(Boolean);for(const k of ss.length?ss:['未指定'])(by[k]=by[k]||[]).push(m)}
+  return [...SYSTEMS,'其他','未指定'].filter(k=>by[k]).map(k=>({k,l:by[k],c:k==='未指定'?'#7b8a95':SYS_C[k]||OTHER_TILE,ic:k==='未指定'?ALL_IC:SYS_IC[k]||MORE_IC,un:by[k].filter(m=>uninspQty(m.id)>0).length}))}
+/* 進場紀錄所含系統 */
+const delivSys=d=>[...new Set((d.lines||[]).flatMap(l=>{const m=S.materials.find(x=>x.id===l.matId);return m?String(matSys(m)||'').split('＋').filter(Boolean):[]}))];
 function viewMat(){
   seedAutoMats(curProj);
   const mats=matsOf(curProj),dl=delivsOf(curProj),arrived=mats.filter(m=>recvOf(m.id)>0);
   setTop('材料進場',proj(curProj).name,'');
   $('#app').innerHTML=`
     ${projSwitch()}
-    <section><p class="label">已進場材料（${arrived.length}）</p>
-    ${arrived.length?`<div class="panel" style="padding:4px 10px"><table class="mtab"><thead><tr><th>品名／規格</th><th style="text-align:right">已進場</th></tr></thead><tbody>${arrived.map(matRow).join('')}</tbody></table></div>`
+    <section><p class="label">已進場材料（${arrived.length}）${matSysSel?`<button class="btn small" data-matsys="${esc(matSysSel)}" style="margin-left:8px">收合</button>`:''}</p>
+    ${arrived.length?(()=>{const gs=matSysGroups(arrived),cur=gs.find(g=>g.k===matSysSel);   // 依系統分按鈕，點進去才顯示該系統的進場材料
+      return `<div class="stiles ${cur?'dim':''}">${gs.map(g=>`<button class="stile ${g.k===matSysSel?'on':''}" data-matsys="${esc(g.k)}" style="--c:${g.c}"><span class="ic"><svg viewBox="0 0 24 24">${g.ic}</svg></span><b>${esc(g.k)}</b><small>${g.l.length} 項${g.un?` · 未查驗 ${g.un}`:''}</small></button>`).join('')}</div>
+        ${cur?`<div class="panel" style="padding:4px 10px;margin-top:10px;border-top:3px solid ${cur.c}"><table class="mtab"><thead><tr><th>${esc(cur.k)} · 品名／規格</th><th style="text-align:right">已進場</th></tr></thead><tbody>${cur.l.map(matRow).join('')}</tbody></table></div>`:''}`})()
       :`<div class="empty">目前還沒有材料進場。<br>拍出貨單登錄後，進場的品項和數量會顯示在這裡。</div>`}</section>
     <section><p class="label">進場紀錄 · 未查驗（${dl.filter(d=>!d.inspected).length}）</p><div class="list">${dl.filter(d=>!d.inspected).map(delivCard).join('')||`<div class="empty">${dl.length?'全部已查驗':'尚無進場紀錄'}</div>`}</div></section>
     ${dl.some(d=>d.inspected)?`<section><p class="label">進場紀錄 · 已查驗（${dl.filter(d=>d.inspected).length}）</p><div class="list">${dl.filter(d=>d.inspected).slice(0,30).map(delivCard).join('')}</div></section>`:''}`;
   const cm=isAdmin()?catalogMissing(curProj).length:0;
-  setBar(`<button class="btn nw" id="expMat">📊<span class="lg"> 匯出</span> Excel</button>${cm?`<button class="btn nw" id="impCat"><span class="lg">比照查驗 APP </span>建立（${cm}）</button>`:''}<span class="grow"></span>${isAdmin()?'<button class="btn nw" id="addMat">＋<span class="lg"> 新增</span>品項</button>':''}<label class="btn primary nw" for="docIn">📷 拍<span class="lg">出貨</span>單</label>`);
+  setBar(`<button class="btn nw" id="expMat"><span class="lg">📊 匯出 Excel</span><span class="sm">📊 Excel</span></button>${cm?`<button class="btn nw" id="impCat"><span class="lg">比照查驗 APP 建立（${cm}）</span><span class="sm">建立（${cm}）</span></button>`:''}<span class="grow"></span>${isAdmin()?'<button class="btn nw" id="addMat"><span class="lg">＋ 新增品項</span><span class="sm">＋ 品項</span></button>':''}<label class="btn primary nw" for="docIn"><span class="lg">📷 拍出貨單</span><span class="sm">📷 拍單</span></label>`);
   if($('#addMat'))$('#addMat').onclick=()=>openMat(null);
   $('#expMat').onclick=exportMatXlsx;
   if($('#impCat'))$('#impCat').onclick=importCatalog;
@@ -1408,7 +1417,7 @@ function viewMat(){
 const matOpen=new Set();
 function delivCard(d){
   const n=(d.lines||[]).length;
-  return `<button class="card" data-go="deliv/${d.id}"><div class="row"><span class="t grow">${esc(d.supplier||'（未填廠商）')}</span>${d._pending?'<span class="chip warn">待上傳</span>':''}${inspChip(d)}<span class="chip na">${n} 項</span></div>
+  return `<button class="card" data-go="deliv/${d.id}"><div class="row"><span class="t grow">${sysTags(delivSys(d).join('＋'))}${esc(d.supplier||'（未填廠商）')}</span>${d._pending?'<span class="chip warn">待上傳</span>':''}${inspChip(d)}<span class="chip na">${n} 項</span></div>
     <div class="m"><span class="num">🔒 ${fmtTs(d.at)}</span><span>${esc(d.byName)}</span>${d.docNo?`<span>單號 ${esc(d.docNo)}</span>`:''}</div>
     <div class="m">${(d.lines||[]).slice(0,4).map(l=>`<span>${esc(l.name)} ${fmtN(num(l.qty))}${esc(l.unit||'')}${lineM(l)?`（${mTxt(lineM(l))}）`:''}</span>`).join('')}${n>4?'<span>…</span>':''}</div></button>`;
 }
@@ -1438,6 +1447,7 @@ function viewDeliv(id){
   setTop('進場紀錄',d.supplier||'','mat');
   $('#app').innerHTML=`<section class="panel">
       <div class="when num" style="font-weight:700">🔒 ${fmtTs(d.at)} <span class="muted">${esc(d.byName)}</span></div>
+      ${delivSys(d).length?`<div style="margin:4px 0">${sysTags(delivSys(d).join('＋'))}</div>`:''}
       <div class="muted">${d.supplier?`廠商：${esc(d.supplier)}　`:''}${d.docNo?`單號：${esc(d.docNo)}　`:''}${d.docDate?`出貨日：${esc(d.docDate)}`:''}</div>
       ${d.photo?`<img class="docimg" data-ph="${d.photo}" data-view="${d.photo}" alt="出貨單" style="margin-top:10px">`:'<div class="muted" style="margin-top:8px">（新增品項時手動登錄，沒有出貨單照片）</div>'}
     </section>
@@ -1838,6 +1848,7 @@ document.addEventListener('click',async e=>{
   const cb=e.target.closest('.csel .cbtn');document.querySelectorAll('.csel .clist').forEach(l=>{if(!cb||l.parentNode!==cb.parentNode){l.hidden=true;l.previousElementSibling.setAttribute('aria-expanded','false')}});
   if(cb){const l=cb.nextElementSibling;l.hidden=!l.hidden;cb.setAttribute('aria-expanded',String(!l.hidden));return}
   const ao=e.target.closest('[data-addon]');if(ao){if($('#dayDlg').open)$('#dayDlg').close();openTask(null,ao.dataset.addon);return}
+  const ms=e.target.closest('[data-matsys]');if(ms){matSysSel=matSysSel===ms.dataset.matsys?'':ms.dataset.matsys;LS.set('matSysSel',matSysSel);render();return}
   const cs=e.target.closest('[data-calsys]');if(cs){calSys=cs.dataset.calsys;LS.set('calSys',calSys);render();return}
   const cl=e.target.closest('[data-cal]');if(cl){calSel=cl.dataset.cal;render();openDaySheet(calSel);return}
   const sy=e.target.closest('[data-sys]');if(sy){staffSys=sy.dataset.sys;LS.set('staffSys',staffSys);render();return}
