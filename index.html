@@ -343,9 +343,9 @@ dialog::backdrop{background:rgba(10,20,28,.55)}
   <div class="fields">
     <label class="field"><span>廠牌</span><input type="text" name="brand" placeholder="例：南亞"></label>
   </div>
-  <label class="field"><span>品名</span><input type="text" name="name" required placeholder="例：PVC 電線管"></label>
+  <label class="field"><span>品名</span><input type="text" name="name" list="matNameList" autocomplete="off" required placeholder="例：PVC 電線管（可點選下拉）"><datalist id="matNameList"></datalist></label>
   <div class="fields">
-    <label class="field"><span>規格</span><input type="text" name="spec" placeholder="例：1&quot;、3.5mm²"></label>
+    <label class="field"><span>規格</span><input type="text" name="spec" list="matSpecList" autocomplete="off" placeholder="例：1&quot;、3.5mm²"><datalist id="matSpecList"></datalist></label>
     <label class="field"><span>單位</span><input type="text" name="unit" placeholder="支、M、個…"></label>
     <label class="field"><span>設計數量</span><input type="number" name="plan" min="0" step="any" inputmode="decimal"></label>
   </div>
@@ -708,7 +708,7 @@ const autoSys=(name,cat)=>{const n=String(name||'').normalize('NFKC').toUpperCas
   return CAT_SYS[cat]||''};
 const matSys=m=>m.sys!=null&&m.sys!==''?m.sys:autoSys(m.name,catOf(m));
 const sysTags=v=>String(v||'').split('＋').filter(Boolean).map(g=>`<span class="systag" style="--c:${SYS_C[g]||OTHER_TILE};margin-right:4px">${esc(g)}</span>`).join('');
-const MAT_CATALOG=(()=>{const L=[],add=(cat,name,brand,unit,specs,alias,proj)=>specs.forEach((s,i)=>L.push({cat,name,brand,unit,spec:s,alias,ord:i,...(proj?{proj}:{})}));
+const MAT_CATALOG=(()=>{const L=[],add=(cat,name,brand,unit,specs,alias,proj,sys)=>specs.forEach((s,i)=>L.push({cat,name,brand,unit,spec:s,alias,ord:i,...(proj?{proj}:{}),...(sys?{sys}:{})}));
   const PVC=['1/2','3/4','1"','1-1/2','2"','2-1/2','3"','4"','5"','6"','8"'];
   add('PVC管','PVC(A)','南亞','支',PVC,'PVC A管,A管,薄管');
   add('PVC管','PVC(B)','南亞','支',PVC,'PVC B管,B管,厚管,PVC管');
@@ -718,6 +718,7 @@ const MAT_CATALOG=(()=>{const L=[],add=(cat,name,brand,unit,specs,alias,proj)=>s
   add('鍍鋅鋼管','鍍鋅鋼管CNS 4626','高興昌','支',GI,'CNS4626,STPG,SCH40,壓力配管用碳鋼鋼管');
   add('虹吸排水HDPE管','虹吸排水HDPE管','VALSIR','支',['D56','D63','D75','D90','D110','D160'],'HDPE,虹吸管,虹吸排水管');
   add('電線','PVC電線','華新麗華','M',['2.0mm','3.5mm²','5.5mm²'],'電線,PVC線,IV線');
+  add('電線','耐燃電纜 XLPE 600V','華新麗華','捲',['1.25mm²×2C×1200M','1.6mm²×1C×2000M'],'耐燃電纜,耐燃線,XLPE,FR電纜,消防電纜','', '消防');
   add('風管','空調風管','創映','件',[''],'鍍鋅風管');
   add('風管','排煙風管','創映','件',[''],'');
   add('接線盒','接線盒','','個',[''],'出線盒,開關盒,BOX');
@@ -1343,7 +1344,14 @@ let editMat=null;
 function openMat(m){editMat=m;const f=$('#matForm');$('#matDlgT').textContent=m?'編輯材料品項':'新增材料品項';
   f.cat.innerHTML=MAT_CATS.map(c=>`<option>${c}</option>`).join('');
   f.sys.innerHTML='<option value="">未指定</option>'+['電氣','弱電','電氣＋弱電','消防','空調','消防＋空調','給排水','其他'].map(c=>`<option>${c}</option>`).join('');f.sys.value=m?matSys(m):'';
-  const au=()=>{if(f.sys.dataset.touched)return;const v=autoSys(f.name.value,f.cat.value);if(v)f.sys.value=v};f.cat.onchange=au;f.name.oninput=au;f.sys.onchange=()=>{f.sys.dataset.touched='1'};delete f.sys.dataset.touched;
+  const au=()=>{if(f.sys.dataset.touched)return;const v=autoSys(f.name.value,f.cat.value);if(v)f.sys.value=v};const CAT_BRAND={'電線':'華新麗華'};
+  const lists=()=>{const c=f.cat.value,l=MAT_CATALOG.filter(x=>x.cat===c&&(!x.proj||x.proj===curProj));
+    $('#matNameList').innerHTML=[...new Set(l.map(x=>x.name))].map(n=>`<option value="${esc(n)}">`).join('');
+    const sp=l.filter(x=>x.name===f.name.value.trim()&&x.spec);$('#matSpecList').innerHTML=sp.map(x=>`<option value="${esc(x.spec)}">`).join('')};
+  const fill=()=>{const c=MAT_CATALOG.find(x=>x.cat===f.cat.value&&x.name===f.name.value.trim());   // 選到預設品名：帶入廠牌、單位、系統、別名
+    if(c){if(!f.brand.value)f.brand.value=c.brand||'';if(!f.unit.value)f.unit.value=c.unit||'';if(!f.alias.value)f.alias.value=c.alias||'';if(c.sys&&!f.sys.dataset.touched)f.sys.value=c.sys}
+    else if(!f.brand.value&&CAT_BRAND[f.cat.value])f.brand.value=CAT_BRAND[f.cat.value]};
+  f.cat.onchange=()=>{au();lists();fill()};f.name.oninput=()=>{au();lists();fill()};lists();f.sys.onchange=()=>{f.sys.dataset.touched='1'};delete f.sys.dataset.touched;
   for(const k of ['name','spec','unit','plan','alias','brand'])f[k].value=m?(m[k]??''):'';f.cat.value=m?catOf(m):'其他材料';
   $('#matDel').hidden=!m||S.deliveries.some(d=>(d.lines||[]).some(l=>l.matId===m.id));$('#matDlg').showModal()}
 $('#matForm').addEventListener('submit',async e=>{if(!e.submitter||e.submitter.value!=='ok')return;const f=$('#matForm');
@@ -1470,7 +1478,8 @@ const NORM=s=>String(s||'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();
 const UNITS='支|米|公尺|m|M|個|只|組|套|捲|卷|箱|包|kg|KG|公斤|噸|式|片|盒|條|台|臺|顆|塊|桶|罐|pcs|PCS|EA|ea|本|批|根|座|具';
 function bigramScore(key,line){if(key.length<2)return line.includes(key)?1:0;if(line.includes(key))return 1;
   const bg=s=>{const a=[];for(let i=0;i<s.length-1;i++)a.push(s.slice(i,i+2));return a};const k=bg(key),l=new Set(bg(line));return k.filter(x=>l.has(x)).length/k.length}
-function stripSpec(s,spec){let x=s.normalize('NFKC');if(spec)x=x.replace(spec.normalize('NFKC'),' ');
+function stripSpec(s,spec){const dz=v=>v.normalize('NFKC').replace(/(\d|[cC²])\s*[x×X*%]\s*(?=\d)/g,'$1x');let x=dz(s);if(spec)x=x.split(dz(spec)).join(' ');
+  x=x.replace(/[x×X*%]\s*\d+(\.\d+)?\s*(M|m|米)(?![a-z²㎡])/g,' ').replace(/\d+\s*C(?![a-z])/gi,' ');   // 電纜長度 ×1200M、芯數 2C 不是數量
   return x.replace(/\d+(\.\d+)?\s*(mm2|mm²|㎟|mm|㎜|cm|sq|A|V|W|kVA|HP|"|吋|分|φ|Ø|C|P|芯|心)(?![a-z])/gi,' ').replace(/\d+\/\d+/g,' ').replace(/[φØ#]\s*\d+(\.\d+)?/g,' ')}
 function pickQty(line,unit){
   const re=new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*(${unit?unit.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'|':''}${UNITS})(?![a-zA-Z])`);
