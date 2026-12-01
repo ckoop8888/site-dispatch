@@ -221,6 +221,7 @@ textarea{min-height:72px;resize:vertical}
 .empty{text-align:center;color:var(--ink-2);padding:28px 10px;border:1.5px dashed var(--line);border-radius:var(--r)}
 .datebar{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center}
 .notice{background:var(--warn-bg);color:var(--warn);border-radius:var(--r);padding:10px 14px;font-weight:700;display:flex;gap:10px;align-items:center;cursor:pointer;border:0;width:100%;text-align:left}
+.notice.ng{background:var(--ng-bg);color:var(--ng);border:1.5px solid var(--ng)}
 .notice.info{background:color-mix(in srgb,var(--brand) 14%,var(--surface));color:var(--ink)}
 /* 回報時間軸 */
 .tl{display:flex;flex-direction:column;gap:10px}
@@ -758,8 +759,9 @@ async function importCatalog(){const l=catalogMissing(curProj);if(!l.length)retu
 const arrivedOf=pid=>matsOf(pid).filter(m=>recvOf(m.id)>0);
 /* 材料查驗：每筆進場紀錄預設「未查驗」，管理者／協作者查驗後標示「已查驗」 */
 const uninspOf=pid=>delivsOf(pid).filter(d=>!d.inspected);
+const failOf=pid=>delivsOf(pid).filter(d=>d.inspected&&d.inspResult==='fail');
 const uninspQty=mid=>S.deliveries.filter(d=>!d.inspected).reduce((s,d)=>s+(d.lines||[]).filter(l=>l.matId===mid).reduce((a,l)=>a+num(l.qty),0),0);
-const inspChip=d=>!d.inspected?'<span class="chip warn">未查驗</span>':d.inspResult==='fail'?'<span class="chip ng">已查驗 · 不合格</span>':d.inspResult==='pass'?'<span class="chip ok">已查驗 · 合格</span>':'<span class="chip ok">已查驗</span>';
+const inspChip=d=>!d.inspected?'<span class="chip warn">未查驗</span>':d.inspResult==='fail'?'<span class="chip ng">已查驗　不合格</span>':d.inspResult==='pass'?'<span class="chip ok">已查驗　合格</span>':'<span class="chip ok">已查驗</span>';
 const matsOf=pid=>S.materials.filter(m=>m.projectId===pid).sort((a,b)=>MAT_CATS.indexOf(catOf(a))-MAT_CATS.indexOf(catOf(b))||(a.name||'').localeCompare(b.name||'','zh-Hant')||(a.ord??99)-(b.ord??99)||(a.spec||'').localeCompare(b.spec||'','zh-Hant',{numeric:true}));
 const delivsOf=pid=>S.deliveries.filter(d=>d.projectId===pid).sort((a,b)=>b.at-a.at);
 const recvOf=mid=>S.deliveries.reduce((s,d)=>s+(d.lines||[]).filter(l=>l.matId===mid).reduce((a,l)=>a+num(l.qty),0),0);
@@ -831,6 +833,8 @@ function viewHome(){
   const tn=lastNoticeOf(curProj,tomorrow());
   const doneToday=td.filter(t=>progOf(t.id)>=100).length,noRep=td.filter(t=>t.published&&!reportsOf(t.id).some(r=>ymd(new Date(r.at))===today())).length;
   $('#app').innerHTML=`
+    ${(()=>{const f=failOf(curProj);if(!f.length)return '';   // 材料查驗不合格：首頁置頂提醒（1 筆直接開啟，多筆切到材料進場清單）
+      return `<button class="notice ng" ${f.length===1?`data-go="deliv/${f[0].id}"`:'data-cat="mat"'}>❌ 材料查驗不合格 ${f.length} 筆：${esc(f.slice(0,3).map(d=>(d.lines||[]).map(l=>l.name).slice(0,2).join('、')).join('；'))}${f.length>3?'…':''} ›</button>`})()}
     ${notiAsk?`<button class="notice" id="askNoti">🔔 開啟通知，排程發布時立即收到提醒 ›</button>`:''}
     ${tdDraft?`<button class="notice" data-go="day/${today()}">📝 今日有 ${tdDraft} 項草稿尚未發布，現場看不到，點此發布 ›</button>`:''}
     ${tn?`<button class="notice info" data-go="day/${tomorrow()}">📣 明日排程已發布（${fmtTs(tn.at).slice(5,16)}）· ${tmPub} 項 ›</button>`:''}
@@ -846,6 +850,7 @@ function viewHome(){
       <button class="big" type="button" id="addIn"><b>新增進場</b><span>拍出貨單自動辨識<br>或手動新增品項</span></button>
       <button class="big" data-go="mat"><b>進場紀錄</b><span class="num">${delivsOf(curProj).length?`未查驗 ${uninspOf(curProj).length} 筆 · 已查驗 ${delivsOf(curProj).length-uninspOf(curProj).length} 筆`:'尚無進場'}</span></button>
     </div></section>
+    ${failOf(curProj).length?`<section><p class="label" style="color:var(--ng)">監造查驗 · 不合格（${failOf(curProj).length}）</p><div class="list">${failOf(curProj).map(delivCard).join('')}</div></section>`:''}
     <section><p class="label">監造查驗 · 未查驗（${uninspOf(curProj).length}）</p><div class="list">${uninspOf(curProj).map(delivCard).join('')||`<div class="empty">${delivsOf(curProj).length?'✅ 進場材料都已查驗':'尚無進場紀錄'}</div>`}</div></section>`:`<section><p class="label">派工排程 · 依日期</p><div class="bigs">
       <button class="big" data-go="day/${today()}"><b>今日派工</b><span class="num">${dLabel(today()).replace(/（.*?）$/,'')}<br><span class="dsplit"><i class="ng">未完成 ${td.length-doneToday}</i><i class="ok">已完成 ${doneToday}</i></span></span></button>
       <button class="big" data-go="cal/${today().slice(0,7)}"><b>總排程表</b><span class="num">${today().slice(0,4)}/${+today().slice(5,7)} 月<br>本月 ${monthTasks(curProj,today().slice(0,7)).length} 項 · 明日 ${tmPub} 項</span></button>
@@ -1353,7 +1358,7 @@ function viewDeliv(id){
       ${d.photo?`<img class="docimg" data-ph="${d.photo}" data-view="${d.photo}" alt="出貨單" style="margin-top:10px">`:'<div class="muted" style="margin-top:8px">（新增品項時手動登錄，沒有出貨單照片）</div>'}
     </section>
     <section class="panel"><div class="row"><b class="grow">材料查驗</b>${inspChip(d)}</div>
-      ${d.inspected?`<div style="margin-top:6px">${d.inspResult?`<div style="font-size:18px;font-weight:800;color:var(--${d.inspResult==='fail'?'ng':'ok'})">${d.inspResult==='fail'?'❌ 不合格':'✅ 合格'}</div>`:''}<b class="num">查驗時間：${fmtTs(d.inspOn||d.inspAt).slice(0,16)}</b><div class="muted">${esc(d.inspBy||'')} 於 ${fmtTs(d.inspAt).slice(0,16)} 標示${d.inspNote?`<br>備註：${esc(d.inspNote)}`:''}</div></div>`:`<div class="muted" style="margin-top:6px">尚未查驗。查驗完成後由管理者或協作者標示。</div>`}
+      ${d.inspected?`<div style="margin-top:6px">${d.inspResult?`<div style="font-size:18px;font-weight:800;color:var(--${d.inspResult==='fail'?'ng':'ok'})">${d.inspResult==='fail'?'❌ 已查驗　不合格':'✅ 已查驗　合格'}</div>`:''}<b class="num">查驗時間：${fmtTs(d.inspOn||d.inspAt).slice(0,16)}</b><div class="muted">${esc(d.inspBy||'')} 於 ${fmtTs(d.inspAt).slice(0,16)} 標示${d.inspNote?`<br>備註：${esc(d.inspNote)}`:''}</div></div>`:`<div class="muted" style="margin-top:6px">尚未查驗。查驗完成後由管理者或協作者標示。</div>`}
       ${isCollab()?`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:8px">${d.inspected?'<button class="btn small" id="doInsp">✏️ 修改查驗回報</button><button class="btn small danger" id="uninsp">↩ 回復未查驗</button>':'<button class="btn small ok" id="doInsp">查驗回報</button>'}</div>
       <form id="inspForm" hidden style="margin-top:10px;display:grid;gap:8px">
         <div class="fields"><label class="field"><span>查驗日期</span><input type="date" name="d" required></label><label class="field"><span>查驗時間</span><input type="time" name="t" required></label></div>
@@ -1371,7 +1376,7 @@ function viewDeliv(id){
   if($('#doInsp'))$('#doInsp').onclick=()=>{const t=new Date(d.inspOn||Date.now());iF.d.value=`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`;iF.t.value=`${pad(t.getHours())}:${pad(t.getMinutes())}`;iF.note.value=d.inspNote||'';iF.hidden=false;iF.style.display='grid';iF.d.focus()};
   if(iF){$('#inspCancel').onclick=()=>{iF.hidden=true;iF.style.display='none'};iF.style.display='none';
     iF.onsubmit=async e=>{e.preventDefault();const res=e.submitter&&e.submitter.value==='fail'?'fail':'pass';if(res==='fail'&&!iF.note.value.trim()){iF.note.focus();return toast('不合格請在備註填寫原因')}const on=new Date(iF.d.value+'T'+iF.t.value).getTime();if(!on)return toast('請填查驗日期與時間');if(on>Date.now()+60000)return toast('查驗時間不能晚於現在');const m=me(),was=d.inspected;
-      await updateDeliv(d,{inspected:true,inspResult:res,inspOn:on,inspBy:m.name,inspByEmail:m.email||'',inspAt:Date.now(),inspNote:iF.note.value.trim()});toast(`${was?'已更新查驗紀錄':'已送出查驗回報'}：${res==='fail'?'不合格':'合格'}`);render()}}
+      await updateDeliv(d,{inspected:true,inspResult:res,inspOn:on,inspBy:m.name,inspByEmail:m.email||'',inspAt:Date.now(),inspNote:iF.note.value.trim()});toast(`已查驗　${res==='fail'?'不合格':'合格'}`);render()}}
   if($('#uninsp'))$('#uninsp').onclick=async()=>{if(!confirm('回復為未查驗？'))return;await updateDeliv(d,{inspected:false});toast('已回復為未查驗');render()};
   setBar('');
 }
