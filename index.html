@@ -92,6 +92,7 @@ textarea{min-height:72px;resize:vertical}
 .pinfo .cur{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .pinfo dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0}
 .pinfo dt{color:var(--ink-2)}.pinfo dd{margin:0}
+.sysbreak{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:5px}.sysbreak .sb{display:inline-flex;align-items:center;gap:5px}.sysbreak i{font-style:normal;font-size:12.5px;font-weight:700}.sysbreak .ng{color:var(--warn)}.sysbreak .ok{color:var(--ok)}
 .cseg{display:grid;grid-template-columns:repeat(2,1fr);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--surface)}
 .cseg button{border:0;background:transparent;padding:16px 10px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:12px;min-height:96px}
 .cseg button .em{font-size:38px;line-height:1}.cseg button .em svg{width:52px;height:52px;display:block}
@@ -772,14 +773,18 @@ function render(){
 let rTimer=null;
 function onData(c){if(c==='notices')checkNotices();if(c==='tasks'||c==='notices'){clearTimeout(onData.ap);onData.ap=setTimeout(()=>{autoPublish();localPlanReminder();purgeTrash();drawTrashBtn()},2500)}clearTimeout(rTimer);rTimer=setTimeout(()=>{if(!/^#(report|redit)\//.test(location.hash))render()},150)}
 
+/* 首頁摘要：依系統分列（系統顏色膠囊 + 各系統數量） */
+function sysBreak(list,fn){if(!list.length)return '';const by={};for(const t of list)(by[t.sys||'其他']??=[]).push(t);
+  const keys=[...Object.keys(SYS_C).filter(k=>by[k]),...Object.keys(by).filter(k=>!(k in SYS_C))];
+  return `<div class="sysbreak">${keys.map(k=>`<span class="sb"><span class="systag" style="--c:${SYS_C[k]||OTHER_TILE}">${esc(k)}</span>${fn(by[k])}</span>`).join('')}</div>`}
 function projSwitch(){
   const cp=proj(curProj),td=tasksOf(curProj,today()),tm=tasksOf(curProj,tomorrow());
   return `<section><div class="lhead"><p class="label">標案</p>${canDispatch()||isAdmin()?(n=>`<button class="btn small" id="trashBtn" data-go="trash" aria-label="刪除暫存區">🗑 刪除暫存區<span class="tcnt num" id="trashCnt" ${n?'':'hidden'}>${n||''}</span></button>`)(trashCount()):''}</div><div class="ppanel"><div class="pswitch">${projects().map(p=>{
     const n=S.tasks.filter(t=>t.projectId===p.id&&t.date===today()&&taskVisible(t)).length;
     return `<button class="pbtn ${p.id===curProj?'on':''}" data-proj="${p.id}">${PROJ_ICON[p.id]||'<span class="pemoji">🏗️</span>'}<span><b>${esc(p.name)}</b><span class="num">今日 ${n} 項派工</span></span></button>`}).join('')}</div>
     <div class="pinfo"><div class="cur"><span class="muted" style="font-size:14px">目前標案：</span><b>${esc(cp.name)}</b></div>
-    <dl><dt>今日派工</dt><dd class="num">未完成 ${td.filter(t=>progOf(t.id)<100).length} · 已完成 ${td.filter(t=>progOf(t.id)>=100).length}</dd>
-    <dt>明日排程</dt><dd class="num">${tm.filter(t=>t.published).length} 項已發布${canDispatch()?` · ${tm.filter(t=>!t.published).length} 草稿`:''}</dd>
+    <dl><dt>今日派工</dt><dd class="num">未完成 ${td.filter(t=>progOf(t.id)<100).length} · 已完成 ${td.filter(t=>progOf(t.id)>=100).length}${sysBreak(td,l=>{const d=l.filter(t=>progOf(t.id)>=100).length;return `<i class="ng">未 ${l.length-d}</i><i class="ok">完 ${d}</i>`})}</dd>
+    <dt>明日排程</dt><dd class="num">${tm.filter(t=>t.published).length} 項已發布${canDispatch()?` · ${tm.filter(t=>!t.published).length} 草稿`:''}${sysBreak(tm,l=>{const p=l.filter(t=>t.published).length;return `<i>${p} 項</i>${canDispatch()&&l.length>p?`<i class="muted">草稿 ${l.length-p}</i>`:''}`})}</dd>
     <dt>材料進場</dt><dd class="num">${delivsOf(curProj).length?`${delivsOf(curProj).length} 筆 · 未查驗 ${uninspOf(curProj).length} 筆 · 已查驗 ${delivsOf(curProj).length-uninspOf(curProj).length} 筆`:'尚無進場'}</dd></dl></div></div></section>`;
 }
 let curCat=LS.get('curCat')||'task';
