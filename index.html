@@ -342,7 +342,7 @@ dialog::backdrop{background:rgba(10,20,28,.55)}
 <dialog id="matDlg"><form class="dlg" method="dialog" id="matForm">
   <h2 id="matDlgT">新增材料品項</h2>
   <div class="fields">
-    <label class="field"><span>系統</span><select name="sys"></select></label>
+    <div class="field"><span>系統</span><select name="sys" hidden></select><div id="mSysBox"></div></div>
     <label class="field"><span>類別</span><select name="cat"></select></label>
   </div>
   <div class="fields">
@@ -1395,14 +1395,16 @@ function openMat(m){editMat=m;const f=$('#matForm');$('#matDlgT').textContent=m?
     if(c){ab(c.brand);if(!f.unit.value)f.unit.value=c.unit||'';if(!f.alias.value)f.alias.value=c.alias||'';if(c.sys&&!f.sys.dataset.touched)f.sys.value=c.sys}
     else ab(CAT_BRAND[f.cat.value]);
     ab(ruleBrand(f.sys.value,f.cat.value));
-    const fb=FIXED_BRAND[f.cat.value];if(fb){f.brand.value=fb;f.brand.dataset.auto='1'}f.brand.readOnly=!!fb;f.brand.title=fb?'電線廠牌統一為'+fb:'';syncBrand()};
+    const fb=FIXED_BRAND[f.cat.value];if(fb){f.brand.value=fb;f.brand.dataset.auto='1'}f.brand.readOnly=!!fb;f.brand.title=fb?'電線廠牌統一為'+fb:'';syncBrand();drawMSys()};
   const syncBrand=()=>{const sel=$('#brandSel'),opts=BRANDS[f.cat.value]||[],v=f.brand.value.trim(),fixed=!!FIXED_BRAND[f.cat.value];
     sel.innerHTML=opts.map(b=>`<option>${esc(b)}</option>`).join('')+(fixed?'':`<option value="${BRAND_OTHER}">其他（自行輸入）</option>`);
     sel.hidden=!opts.length;sel.disabled=fixed;const listed=opts.includes(v);sel.value=listed?v:BRAND_OTHER;f.brand.hidden=!!opts.length&&(listed||fixed);};
+  const drawMSys=()=>{const opt=v=>{const [g,g2]=v.split('＋');return {v,t:v||'未指定',c:v?(SYS_C[g]||OTHER_TILE):'#7b8a95',ic:v?(SYS_IC[g]||MORE_IC):ALL_IC,...(g2?{c2:SYS_C[g2]||OTHER_TILE,ic2:SYS_IC[g2]||MORE_IC}:{}),n:''}};
+    $('#mSysBox').innerHTML=csel('mSys',f.sys.value,[...f.sys.options].map(o=>opt(o.value)),v=>{f.sys.value=v;f.sys.onchange();drawMSys()})};
   $('#brandSel').onchange=e=>{const v=e.target.value;delete f.brand.dataset.auto;if(v===BRAND_OTHER){if((BRANDS[f.cat.value]||[]).includes(f.brand.value))f.brand.value='';f.brand.hidden=false;f.brand.focus()}else{f.brand.value=v;f.brand.hidden=true}};
   f.cat.onchange=()=>{au();lists();fill()};f.name.oninput=()=>{au();lists();fill()};lists();f.sys.onchange=()=>{f.sys.dataset.touched='1';fill()};f.brand.oninput=()=>{delete f.brand.dataset.auto};delete f.brand.dataset.auto;delete f.sys.dataset.touched;
   f.qty.value='';$('#matMore').innerHTML='';$('#matMoreBox').hidden=!!m;$('#matQtyL').textContent=m?'再進場數量（加到已進場）':'進場數量';for(const k of ['name','spec','unit','alias','brand'])f[k].value=m?(m[k]??''):'';f.cat.value=m?catOf(m):'其他材料';
-  $('#matDel').hidden=!m||S.deliveries.some(d=>(d.lines||[]).some(l=>l.matId===m.id));{const fb=FIXED_BRAND[f.cat.value];if(fb){f.brand.value=fb;f.brand.dataset.auto='1'}f.brand.readOnly=!!fb;lists();syncBrand()}$('#matDlg').showModal()}
+  $('#matDel').hidden=!m||S.deliveries.some(d=>(d.lines||[]).some(l=>l.matId===m.id));{const fb=FIXED_BRAND[f.cat.value];if(fb){f.brand.value=fb;f.brand.dataset.auto='1'}f.brand.readOnly=!!fb;lists();syncBrand();drawMSys()}$('#matDlg').showModal()}
 $('#matAddRow').onclick=()=>{const f=$('#matForm'),rows=[...$('#matMore').children],last=rows[rows.length-1];
   const pv=last?{n:last.querySelector('.mn').value,u:last.querySelector('.mu').value}:{n:f.name.value,u:f.unit.value};   // 預設沿用上一列品名、單位（常見：同管材不同管徑）
   const d=document.createElement('div');d.className='mrow';
@@ -1489,7 +1491,7 @@ const TITLE_C=['#d9661f','#e3a22c','#2fa36b','#22aecb','#5f8de8','#9b7be6','#c25
 /* 自訂下拉選單（可顯示顏色與圖示） */
 const CSEL_CB={};
 function csel(id,val,opts,cb){if(cb)CSEL_CB[id]=cb;const cur=opts.find(o=>o.v===val)||opts[0];
-  const item=o=>`<span class="ci" style="--c:${o.c}"><svg viewBox="0 0 24 24">${o.ic}</svg></span><span class="ct">${esc(o.t)}</span><span class="cn num">${o.n}</span>`;
+  const item=o=>`<span class="ci" style="--c:${o.c}"><svg viewBox="0 0 24 24">${o.ic}</svg></span>${o.ic2?`<span class="ci" style="--c:${o.c2};margin-left:-4px"><svg viewBox="0 0 24 24">${o.ic2}</svg></span>`:''}<span class="ct">${esc(o.t)}</span><span class="cn num">${o.n}</span>`;
   return `<div class="csel" id="${id}"><button type="button" class="cbtn" aria-haspopup="listbox" aria-expanded="false" style="--c:${cur.c}">${item(cur)}</button><div class="clist" role="listbox" hidden>${opts.map(o=>`<button type="button" role="option" data-csel="${id}" data-v="${esc(o.v)}" class="${o.v===val?'on':''}">${item(o)}</button>`).join('')}</div></div>`}
 const headsTxt=t=>t.headsTw!=null||t.headsFw!=null?[t.headsTw?`台籍 ${t.headsTw}`:'',t.headsFw?`外籍 ${t.headsFw}`:''].filter(Boolean).join('・')+' 人':t.heads?`${t.heads} 人`:'';
 const tRank=t=>{const i=TITLES.indexOf(t);return i<0?99:i};
