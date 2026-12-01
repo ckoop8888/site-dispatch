@@ -8,18 +8,11 @@ service cloud.firestore {
 
     // 管理者：可排程、發布、管理工程人員／材料／人員名單（可填多位，權限相同）
     function admin() {
-      return signed() && email() in ['ckoop8888@gmail.com'];
+      return signed() && email() in ['ckoop8888@gmail.com', 'wanz0320@gmail.com'];
     }
     // 現場人員：由管理者在 APP「設定 → 人員名單」加入
     function member() {
       return admin() || (signed() && exists(/databases/$(database)/documents/dp_members/$(email())));
-    }
-    // 協作者：管理者或協作者在「設定 → 人員名單」設定，可編輯與發布派工、解鎖已送出的回報、設定協作者
-    function collab() {
-      return admin() || (signed() && get(/databases/$(database)/documents/dp_members/$(email())).data.get('role', '') == 'collab');
-    }
-    function changedOnly(keys) {
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
     }
     function stamped() {
       let d = request.resource.data;
@@ -30,38 +23,19 @@ service cloud.firestore {
     }
 
     match /dp_admin/{id}    { allow read: if admin(); allow write: if false; }
-    // 人員名單：管理者可加入／移除；設定「協作者」限管理者與協作者（只能改 role）
-    match /dp_members/{id}  {
-      allow read: if member();
-      allow write: if admin();
-      allow update: if collab() && changedOnly(['role', 'updated']);
-    }
+    match /dp_members/{id}  { allow read: if member(); allow write: if admin(); }
     match /dp_projects/{id} { allow read: if member(); allow write: if admin(); }
-    // 派工：只有管理者與協作者可以新增、編輯、刪除
-    match /dp_tasks/{id}    { allow read: if member(); allow write: if collab(); }
+    match /dp_tasks/{id}    { allow read: if member(); allow write: if admin(); }
     match /dp_staff/{id}    { allow read: if member(); allow write: if admin(); }
 
     match /dp_reports/{id} {
       allow read: if member();
       allow create: if member() && stamped() && request.resource.data.photos.size() > 0;
-      // 解鎖／重新上鎖：只有管理者、協作者
-      allow update: if collab() && changedOnly(['unlocked', 'unlockBy', 'unlockByEmail', 'unlockAt', 'unlockReason']);
-      // 解鎖後修正：回報人本人或協作者；存檔必須重新上鎖並多一筆修正紀錄；回報時間等欄位不可動
-      allow update: if resource.data.get('unlocked', false) == true
-        && (resource.data.byEmail == request.auth.token.email || collab())
-        && changedOnly(['progress', 'heads', 'note', 'issue', 'photos', 'unlocked', 'edits'])
-        && request.resource.data.unlocked == false
-        && request.resource.data.photos.size() > 0
-        && request.resource.data.edits.size() == resource.data.get('edits', []).size() + 1;
-      // 派工刪除時回報一起移到刪除暫存區（管理者、協作者），7 天後永久刪除；平常不能單獨刪除
-      allow update: if collab() && changedOnly(['deleted', 'deletedBy']);
-      allow delete: if collab() && resource.data.get('deleted', 0) > 0;
+      allow update, delete: if false;
     }
-    // 空間資料（派工單空間下拉）：管理者上傳
-    match /dp_meta/{id} { allow read: if member(); allow write: if admin(); }
     match /dp_notices/{id} {
       allow read: if member();
-      allow create: if collab() && stamped();   // 發布排程通知：管理者與協作者
+      allow create: if admin() && stamped();
       allow update: if false;
       allow delete: if admin();
     }
@@ -72,10 +46,7 @@ service cloud.firestore {
     match /dp_deliveries/{id} {
       allow read: if member();
       allow create: if member() && stamped();
-      // 材料查驗：管理者與協作者標示已查驗／未查驗（只能改查驗欄位）
-      allow update: if collab() && changedOnly(['inspected', 'inspBy', 'inspByEmail', 'inspAt', 'inspNote']);
-      // 刪除暫存區：管理者刪除時先標記，7 天內可復原
-      allow update: if admin() && changedOnly(['deleted', 'deletedBy']);
+      allow update: if false;
       allow delete: if admin();
     }
     match /dp_photos/{id} {

@@ -900,9 +900,10 @@ function viewDay(date){
   $('#app').innerHTML=`
     <div class="datebar"><button class="btn" data-go="day/${addDay(date,-1)}">‹ 前一天</button><input type="date" id="dayPick" value="${date}"><button class="btn" data-go="day/${addDay(date,1)}">後一天 ›</button></div>
     ${ln?`<p class="muted" style="margin:0">📣 已於 ${fmtTs(ln.at)} 發布通知（${esc(ln.byName)}）</p>`:''}
-    ${list.length?(()=>{const un=list.filter(t=>progOf(t.id)<100),ok=list.filter(t=>progOf(t.id)>=100);
-      return `<section><p class="label"><span style="color:var(--ng)">● 未完成（${un.length}）</span></p><div class="list">${un.map(taskCard).join('')||'<div class="empty">全部完成</div>'}</div></section>
-      <section><p class="label"><span style="color:var(--ok)">● 已完成（${ok.length}）</span></p><div class="list">${ok.map(taskCard).join('')||'<div class="empty">尚無完成項目</div>'}</div></section>`})()
+    ${list.length?(()=>{const grp=[['am','☀ 上午','#e0a030'],['pm','🌙 下午','#4a90d9'],['','全天','var(--muted)']];
+      return grp.map(([k,name,col])=>{const g=list.filter(t=>(SHIFT_T[t.shift]?t.shift:'')===k).sort((a,b)=>(progOf(a.id)>=100)-(progOf(b.id)>=100));
+        if(!g.length&&k==='')return '';const un=g.filter(t=>progOf(t.id)<100).length;
+        return `<section><p class="label"><span style="color:${col};font-weight:700">● ${name}</span>　<span class="muted">共 ${g.length} 項 · 未完成 ${un} · 已完成 ${g.length-un}</span></p><div class="list">${g.map(taskCard).join('')||'<div class="empty">此時段沒有派工</div>'}</div></section>`}).join('')})()
       :`<div class="empty">${adm?'這天還沒有派工，按下方「新增派工」開始排程':'這天沒有已發布的派工'}</div>`}
     ${adm&&date>=today()?`<button class="btn small" id="copyPrev" style="align-self:flex-start">複製前一天派工（未完成項目）</button>`:''}`;
   $('#dayPick').onchange=e=>e.target.value&&go('day/'+e.target.value);
