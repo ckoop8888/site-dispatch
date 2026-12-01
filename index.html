@@ -1553,7 +1553,7 @@ const checksOf=mid=>{const m=S.materials.find(x=>x.id===mid)||{},sub=ckType(m),s
 let ckDraft=null;
 function viewCheck(id){
   let c;if(id.startsWith('new-')){const m=S.materials.find(x=>x.id===id.slice(4));if(!m)return go('mat');if(!ckDraft||!ckDraft._new||ckDraft._from!==m.id)ckDraft={...newCheck(m),_new:1,_from:m.id};c=ckDraft}
-  else{const o=S.checks.find(x=>x.id===id);if(!o)return go('mat');if(!ckDraft||ckDraft.id!==o.id)ckDraft=JSON.parse(JSON.stringify(o));c=ckDraft}
+  else{const o=S.checks.find(x=>x.id===id);if(!o)return go('mat');if(!ckDraft||ckDraft.id!==o.id){ckDraft=JSON.parse(JSON.stringify(o));const cd=ckDraft;ckUnband(cd).then(ch=>{if(ch&&ckDraft===cd&&location.hash==='#chk/'+id){const y=scrollY;viewCheck(id);scrollTo(0,y)}})}c=ckDraft}
   const pipe=c.grp!=='other',G=CK_GRP[c.grp],v=x=>esc(x??''),res=ckRes(c);
   setTop('自主檢查・'+(pipe?G.cat:c.matName||'材料'),proj(c.projectId).name,c._from?'matitem/'+c._from:'mat');
   const mk=x=>x==null?'':x?'<b class="good">✓</b>':'<b class="bad">✗</b>';
@@ -1645,7 +1645,17 @@ function viewCheck(id){
   if($('#ckPrint'))$('#ckPrint').onclick=async()=>{if(c._dirty){c.status='done';await ckSaveNow(c,true)}go('ckprint/'+c.id)};
   if($('#ckDel'))$('#ckDel').onclick=async()=>{if(!confirm('刪除這筆自檢資料？'))return;await removeDoc('checks',c.id);ckDraft=null;toast('已刪除');go(c._from?'matitem/'+c._from:'mat')};
 }
-async function ckAddPhotos(c,x,tag,files){for(const f of files){try{const at=Date.now(),data=await stampPhoto(f,[]);/* 自檢照片不加灰色說明條 */const pid='ckp-'+uid();await savePhoto(pid,data);x.photos.push({id:pid,tag,at})}catch(e){toast(e.message||'照片無法讀取')}}}
+/* 舊自檢照片：偵測底部灰色說明條（黃色時間字），有則裁掉另存（照片集合只能新增，改用新 id） */
+async function ckUnband(c){const todo=[];for(const x of c.rows||[])for(const p of x.photos||[])if(!p.nb)todo.push(p);if(!todo.length)return false;let ch=false;
+  for(const p of todo){const d=await getPhoto(p.id);if(!d)continue;const im=await new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=d});if(!im){continue}
+    const w=im.naturalWidth,h=im.naturalHeight,fs=Math.max(16,Math.round(Math.min(w,h)/26)),bh=Math.ceil(fs*1.35*2+fs*1.2);
+    const cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');g.drawImage(im,0,0);
+    const y0=h-bh+Math.round(fs*.6),dt=g.getImageData(0,y0,Math.min(w,Math.round(fs*12)),Math.round(fs*1.1)).data;let yel=0,n=dt.length/4;
+    for(let i=0;i<dt.length;i+=4){const R=dt[i],G=dt[i+1],B=dt[i+2];if(R>215&&G>170&&B<140&&R-B>90)yel++}
+    if(yel/n>0.01&&h>bh*2){const o=document.createElement('canvas');o.width=w;o.height=h-bh;o.getContext('2d').drawImage(im,0,0);const nid='ckp-'+uid();await savePhoto(nid,o.toDataURL('image/jpeg',.82));p.id=nid}
+    p.nb=1;ch=true}
+  if(ch){const y=JSON.parse(JSON.stringify(c));delete y._new;delete y._from;delete y._dirty;await save('checks',y)}return ch}
+async function ckAddPhotos(c,x,tag,files){for(const f of files){try{const at=Date.now(),data=await stampPhoto(f,[]);/* 自檢照片不加灰色說明條 */const pid='ckp-'+uid();await savePhoto(pid,data);x.photos.push({id:pid,tag,at,nb:1})}catch(e){toast(e.message||'照片無法讀取')}}}
 async function ckSaveNow(c,stay){const x=JSON.parse(JSON.stringify(c)),from=c._from;delete x._new;delete x._from;delete x._dirty;await save('checks',x);toast('已儲存');
   ckDraft={...x,_from:from};if(c._new)go('chk/'+x.id);else{delete c._dirty;const st=$('#ckState');if(st)st.textContent=c.status==='done'?'已儲存':'填寫中'}}
 /* ----- 匯出 Word：填入 tpl/ 範本（比照宿舍材料進場檢查表、照片貼附表） ----- */
@@ -1743,7 +1753,7 @@ function ckPhotoPagesHTML(c,srcs){const L=ckPhotoList(c);if(!L.length)return '<d
     <tr><td class="ddesc">${ds.map(esc).join('<br>')}</td></tr></table>`}).join('')}</div>`).join('')}
 async function viewCheckPrint(id){const c0=S.checks.find(x=>x.id===id);if(!c0)return go('mat');const c=(ckDraft&&ckDraft.id===id)?ckDraft:JSON.parse(JSON.stringify(c0));ckDraft=c;
   setTop('列印表單',`${ckCat(c)}・${c.date}`,'chk/'+id);
-  const srcs={};$('#app').innerHTML='<div class="empty">載入照片中…</div>';
+  const srcs={};$('#app').innerHTML='<div class="empty">載入照片中…</div>';await ckUnband(c);
   for(const {p} of ckPhotoList(c))srcs[p.id]=await getPhoto(p.id);
   if(location.hash!=='#ckprint/'+id)return;
   /* 表單一律以 A4（210×297mm）顯示，螢幕較窄時等比例縮小 */
