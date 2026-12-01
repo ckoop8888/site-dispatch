@@ -277,7 +277,8 @@ dialog::backdrop{background:rgba(10,20,28,.55)}
 .mrow{display:grid;grid-template-columns:2fr 1.3fr .8fr .9fr auto;gap:6px;align-items:center;margin:0 0 8px;padding:8px;border:1.5px solid var(--accent);border-left-width:5px;border-radius:8px;background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
 .mrow .mno{grid-column:1/-1;font-size:13px;font-weight:700;color:var(--accent)}
 #matAddRow{border:1.5px dashed var(--accent);color:var(--accent);font-weight:700}.mrow input{min-width:0}
-@media (max-width:520px){.mrow{grid-template-columns:1fr 1fr}.mrow .mn{grid-column:1/-1}}
+.mnc,.msc{display:flex;flex-direction:column;gap:4px;min-width:0}.mnc select,.msc select{min-width:0}
+@media (max-width:520px){.mrow{grid-template-columns:1fr 1fr}.mrow .mnc{grid-column:1/-1}}
 .dlg .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 #viewDlg{width:auto;max-width:calc(100vw - 16px);background:#000;border:0}
 #viewDlg img{display:block;max-width:calc(100vw - 16px);max-height:calc(100dvh - 70px);margin:auto}
@@ -777,6 +778,7 @@ const MAT_CATALOG=(()=>{const L=[],add=(cat,name,brand,unit,specs,alias,proj,sys
     '避難逃生':['出口標示燈','避難方向指示燈','緊急照明燈','樓層標示燈','避難器具標示牌','避難器具標示燈','救助袋','緩降機','自走式避難梯'],'消防栓箱':['綜合消防暗箱連體滅火器箱 2.0t']};
   for(const x of L)for(const g in GRP)if(GRP[g].includes(x.name))x.grp=g;
   return L})();
+const GRP_ORDER=['火警','廣播','避難逃生','消防栓箱'],grpSort=a=>a.sort((x,y)=>GRP_ORDER.indexOf(x)-GRP_ORDER.indexOf(y));
 const matKey=m=>m.cat+'|'+m.name+'|'+(m.spec||'');
 const catalogMissing=pid=>{const have=new Set(S.materials.filter(m=>m.projectId===pid).map(m=>catOf(m)+'|'+m.name+'|'+(m.spec||'')));return MAT_CATALOG.filter(c=>(!c.proj||c.proj===pid)&&!have.has(matKey(c)))};
 async function importCatalog(){const l=catalogMissing(curProj);if(!l.length)return toast('查驗 APP 的材料品項都已建立');
@@ -1415,11 +1417,11 @@ function openMat(m){editMat=m;const f=$('#matForm');$('#matDlgT').textContent=m?
   const au=()=>{if(f.sys.dataset.touched)return;const v=autoSys(f.name.value,f.cat.value);if(v)f.sys.value=v};const CAT_BRAND={'電線':'華新麗華','消防設備':'華鳳'};
   const lists=()=>{const c=f.cat.value,l=MAT_CATALOG.filter(x=>x.cat===c&&(!x.proj||x.proj===curProj));
     $('#matNameList').innerHTML=[...new Set(l.map(x=>x.name))].map(n=>`<option value="${esc(n)}">`).join('');
-    $('#matSpecAll').innerHTML=[...new Set(l.map(x=>x.spec).filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join('');const sp=l.filter(x=>x.name===f.name.value.trim()&&x.spec);$('#matSpecList').innerHTML=sp.map(x=>`<option value="${esc(x.spec)}">`).join('');drawPick()};
+    $('#matSpecAll').innerHTML=[...new Set(l.map(x=>x.spec).filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join('');const sp=l.filter(x=>x.name===f.name.value.trim()&&x.spec);$('#matSpecList').innerHTML=sp.map(x=>`<option value="${esc(x.spec)}">`).join('');drawPick();[...$('#matMore').children].forEach(drawRow)};
   /* 品名／規格下拉（有預設品項時）：分類 → 品名 → 規格，各附「其他（自行輸入）」 */
   const OTH='__other',opt=(v,t)=>`<option value="${esc(v)}">${esc(t??v)}</option>`;
   const drawPick=()=>{const l=MAT_CATALOG.filter(x=>x.cat===f.cat.value&&(!x.proj||x.proj===curProj)),gS=$('#grpSel'),nS=$('#nameSel'),sS=$('#specSel');
-    const nm=f.name.value.trim(),hit=l.find(x=>x.name===nm),groups=[...new Set(l.map(x=>x.grp).filter(Boolean))];
+    const nm=f.name.value.trim(),hit=l.find(x=>x.name===nm),groups=grpSort([...new Set(l.map(x=>x.grp).filter(Boolean))]);
     const g=hit&&hit.grp||(groups.includes(gS.value)?gS.value:'');
     gS.innerHTML=opt('','請選擇分類')+groups.map(x=>opt(x)).join('');gS.value=g;gS.hidden=!groups.length;
     const names=[...new Set(l.filter(x=>!groups.length||!g||x.grp===g).map(x=>x.name))];
@@ -1458,9 +1460,21 @@ function openMat(m){editMat=m;const f=$('#matForm');$('#matDlgT').textContent=m?
 $('#matAddRow').onclick=()=>{const f=$('#matForm'),rows=[...$('#matMore').children],last=rows[rows.length-1];
   const pv=last?{n:last.querySelector('.mn').value,u:last.querySelector('.mu').value}:{n:f.name.value,u:f.unit.value};   // 預設沿用上一列品名、單位（常見：同管材不同管徑）
   const d=document.createElement('div');d.className='mrow';
-  d.innerHTML=`<span class="mno"></span><input type="text" class="mn" list="matNameList" autocomplete="off" placeholder="品名" value="${esc(pv.n)}"><input type="text" class="ms" list="matSpecAll" autocomplete="off" placeholder="規格"><input type="text" class="mu" placeholder="單位" value="${esc(pv.u)}"><input class="mq" type="number" min="0" step="any" inputmode="decimal" placeholder="進場數量"><button class="btn small danger" type="button" aria-label="刪除此列">✕</button>`;
+  d.innerHTML=`<span class="mno"></span><div class="mnc"><select class="mnS" aria-label="品名"></select><input type="text" class="mn" autocomplete="off" placeholder="輸入品名" value="${esc(pv.n)}"></div><div class="msc"><select class="msS" aria-label="規格"></select><input type="text" class="ms" autocomplete="off" placeholder="規格"></div><input type="text" class="mu" placeholder="單位" value="${esc(pv.u)}"><input class="mq" type="number" min="0" step="any" inputmode="decimal" placeholder="進場數量"><button class="btn small danger" type="button" aria-label="刪除此列">✕</button>`;
   const num=()=>[...$('#matMore').children].forEach((x,i)=>x.querySelector('.mno').textContent=`＋ 第 ${i+2} 項（同一張單）`);
-  d.querySelector('button').onclick=()=>{d.remove();num()};$('#matMore').append(d);num();d.querySelector('.ms').focus()};
+  d.querySelector('button').onclick=()=>{d.remove();num()};$('#matMore').append(d);num();drawRow(d);(d.querySelector('.msS').hidden?d.querySelector('.ms'):d.querySelector('.msS')).focus()};
+/* 「再加一項」各列的品名／規格下拉（依上方類別的預設品項；可選其他自行輸入） */
+function drawRow(d){const f=$('#matForm'),O='__other',op=(v,t)=>`<option value="${esc(v)}">${esc(t??v)}</option>`;
+  const l=MAT_CATALOG.filter(x=>x.cat===f.cat.value&&(!x.proj||x.proj===curProj)),mn=d.querySelector('.mn'),nS=d.querySelector('.mnS'),ms=d.querySelector('.ms'),sS=d.querySelector('.msS'),mu=d.querySelector('.mu');
+  const names=[...new Set(l.map(x=>x.name))],groups=grpSort([...new Set(l.map(x=>x.grp).filter(Boolean))]),v=mn.value.trim();
+  nS.innerHTML=op('','請選擇品名')+(groups.length?groups.map(g=>`<optgroup label="${esc(g)}">${[...new Set(l.filter(x=>x.grp===g).map(x=>x.name))].map(n=>op(n)).join('')}</optgroup>`).join('')+names.filter(n=>!l.find(x=>x.name===n).grp).map(n=>op(n)).join(''):names.map(n=>op(n)).join(''))+op(O,'其他（自行輸入）');
+  nS.hidden=!l.length;nS.value=names.includes(v)?v:(v||nS.dataset.other)?O:'';mn.hidden=!nS.hidden&&nS.value!==O;
+  const sp=l.filter(x=>x.name===v&&x.spec).map(x=>x.spec),sv=ms.value.trim();
+  sS.innerHTML=op('','規格')+sp.map(x=>op(x)).join('')+op(O,'其他（自行輸入）');sS.hidden=!sp.length;sS.value=sp.includes(sv)?sv:(sv||sS.dataset.other)?O:'';ms.hidden=!sS.hidden&&sS.value!==O;
+  nS.onchange=()=>{const x=nS.value;if(x===O){nS.dataset.other='1';mn.value=''}else{delete nS.dataset.other;mn.value=x;const c=l.find(y=>y.name===x);if(c&&c.unit)mu.value=c.unit}
+    ms.value='';delete sS.dataset.other;drawRow(d);if(x===O)mn.focus()};
+  sS.onchange=()=>{const x=sS.value;if(x===O){sS.dataset.other='1';ms.value='';drawRow(d);ms.focus()}else{delete sS.dataset.other;ms.value=x;drawRow(d)}};
+  mn.oninput=()=>{}}
 $('#matForm').addEventListener('submit',async e=>{if(!e.submitter||e.submitter.value!=='ok')return;const f=$('#matForm');
   const same=(n,sp)=>!editMat&&matsOf(curProj).find(x=>NORM(x.name)===NORM(n)&&NORM(x.spec)===NORM(sp));   // 已有同名同規格就沿用，不重複建立
   const m=same(f.name.value.trim(),f.spec.value.trim())||editMat||{id:uid(),projectId:curProj,created:Date.now()};
