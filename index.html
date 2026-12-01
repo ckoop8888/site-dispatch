@@ -275,6 +275,8 @@ dialog::backdrop{background:rgba(10,20,28,.55)}
 .dlg{padding:18px;display:flex;flex-direction:column;gap:14px}
 .dlg h2{margin:0;font-size:18px}
 .mtr{margin:-4px 0 10px;padding:8px 12px;border-radius:8px;background:color-mix(in srgb,var(--ok) 12%,var(--surface));color:var(--ok);font-weight:700}
+.btn.nw{white-space:nowrap}
+@media (max-width:560px){.btn .lg{display:none}}
 .pick2{display:flex;gap:8px}
 .cpick{position:relative;flex:1;min-width:0}
 .cpbtn{width:100%;min-height:42px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:9px 34px 9px 12px;text-align:left;cursor:pointer;position:relative;color:inherit;font-size:15px}
@@ -1367,7 +1369,7 @@ async function seedAutoMats(pid){if(!isAdmin()||seedAutoMats.busy)return;
   try{for(const {proj:_p,auto:_a,...c} of l){LS.set('seed_'+pid+'|'+matKey(c),'1');await save('materials',{...c,id:'mat-'+pid+'-'+uid(),projectId:pid,plan:0,created:Date.now()})}
     toast(`已加入 ${l.length} 個${[...new Set(l.map(c=>c.cat))].join('、')}品項`);render()}finally{seedAutoMats.busy=0}}
 /* 進場材料累計匯出 Excel（SheetJS，第一次使用需要網路載入） */
-async function exportMatXlsx(){const b=$('#expMat');b.disabled=true;const t0=b.textContent;b.textContent='產生中…';
+async function exportMatXlsx(){const b=$('#expMat');b.disabled=true;const t0=b.innerHTML;b.textContent='產生中…';
   try{if(!window.XLSX)await loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
     const pj=proj(curProj),dl=delivsOf(curProj).slice().sort((a,b)=>a.at-b.at),mats=matsOf(curProj),day=t=>t?fmtTs(t).slice(0,10):'';
     const st=d=>!d.inspected?'未查驗':d.inspResult==='fail'?'不合格':d.inspResult==='pass'?'合格':'已查驗';
@@ -1384,7 +1386,7 @@ async function exportMatXlsx(){const b=$('#expMat');b.disabled=true;const t0=b.t
     {const fn=`材料進場累計_${pj.short||pj.name}_${today().replace(/-/g,'')}.xlsx`,blob=new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),u=URL.createObjectURL(blob),a=document.createElement('a');
       a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}toast(`已匯出 ${sum.length} 個品項、${det.length} 筆明細`)}
   catch(e){console.error(e);alert('匯出失敗：'+(e.message||e)+'\n第一次匯出需要網路連線')}
-  finally{b.disabled=false;b.textContent=t0}}
+  finally{b.disabled=false;b.innerHTML=t0}}
 function viewMat(){
   seedAutoMats(curProj);
   const mats=matsOf(curProj),dl=delivsOf(curProj),arrived=mats.filter(m=>recvOf(m.id)>0);
@@ -1395,14 +1397,9 @@ function viewMat(){
     ${arrived.length?`<div class="panel" style="padding:4px 10px"><table class="mtab"><thead><tr><th>品名／規格</th><th style="text-align:right">已進場</th></tr></thead><tbody>${arrived.map(matRow).join('')}</tbody></table></div>`
       :`<div class="empty">目前還沒有材料進場。<br>拍出貨單登錄後，進場的品項和數量會顯示在這裡。</div>`}</section>
     <section><p class="label">進場紀錄 · 未查驗（${dl.filter(d=>!d.inspected).length}）</p><div class="list">${dl.filter(d=>!d.inspected).map(delivCard).join('')||`<div class="empty">${dl.length?'全部已查驗':'尚無進場紀錄'}</div>`}</div></section>
-    ${dl.some(d=>d.inspected)?`<section><p class="label">進場紀錄 · 已查驗（${dl.filter(d=>d.inspected).length}）</p><div class="list">${dl.filter(d=>d.inspected).slice(0,30).map(delivCard).join('')}</div></section>`:''}
-    <section><details class="panel matlib" ${matOpen.has('__lib')?'open':''} data-mcat="__lib"><summary><b>品項清單</b><span class="muted num">${mats.length} 項 · 登錄進場時從這裡選取</span></summary>
-    ${mats.length?`<div class="list" style="margin-top:8px">${MAT_CATS.map(c=>{const l=mats.filter(m=>catOf(m)===c);if(!l.length)return '';const got=l.filter(m=>recvOf(m.id)>0).length;
-      return `<details class="panel matcat" style="padding:4px 10px" ${matOpen.has(c)?'open':''} data-mcat="${c}"><summary><b>${esc(c)}</b><span class="muted num">${l.length} 項${got?` · 已進場 ${got} 項`:''}</span></summary>
-      <table class="mtab"><thead><tr><th>品名／規格</th><th style="text-align:right">已進場</th></tr></thead><tbody>${l.map(matRow).join('')}</tbody></table></details>`}).join('')}</div>`
-      :`<div class="empty" style="margin-top:8px">還沒有材料品項。${isAdmin()?'可先「新增品項」或「比照查驗 APP 建立」，或直接拍出貨單自動建立。':'可直接拍出貨單登錄。'}</div>`}</details></section>`;
+    ${dl.some(d=>d.inspected)?`<section><p class="label">進場紀錄 · 已查驗（${dl.filter(d=>d.inspected).length}）</p><div class="list">${dl.filter(d=>d.inspected).slice(0,30).map(delivCard).join('')}</div></section>`:''}`;
   const cm=isAdmin()?catalogMissing(curProj).length:0;
-  setBar(`<button class="btn" id="expMat">📊 匯出 Excel</button>${cm?`<button class="btn" id="impCat">比照查驗 APP 建立（${cm}）</button>`:''}<span class="grow"></span>${isAdmin()?'<button class="btn" id="addMat">＋ 新增品項</button>':''}<label class="btn primary" for="docIn">📷 拍出貨單</label>`);
+  setBar(`<button class="btn nw" id="expMat">📊<span class="lg"> 匯出</span> Excel</button>${cm?`<button class="btn nw" id="impCat"><span class="lg">比照查驗 APP </span>建立（${cm}）</button>`:''}<span class="grow"></span>${isAdmin()?'<button class="btn nw" id="addMat">＋<span class="lg"> 新增</span>品項</button>':''}<label class="btn primary nw" for="docIn">📷 拍<span class="lg">出貨</span>單</label>`);
   if($('#addMat'))$('#addMat').onclick=()=>openMat(null);
   $('#expMat').onclick=exportMatXlsx;
   if($('#impCat'))$('#impCat').onclick=importCatalog;
