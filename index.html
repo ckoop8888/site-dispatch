@@ -272,7 +272,16 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--surface)
 dialog::backdrop{background:rgba(10,20,28,.55)}
 .dlg{padding:18px;display:flex;flex-direction:column;gap:14px}
 .dlg h2{margin:0;font-size:18px}
-.pick2{display:flex;gap:8px}.pick2 select{flex:1;min-width:0}.pick2 #grpSel{flex:.7}
+.pick2{display:flex;gap:8px}
+.cpick{position:relative;flex:1;min-width:0}
+.cpbtn{width:100%;min-height:42px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:9px 34px 9px 12px;text-align:left;cursor:pointer;position:relative;color:inherit;font-size:15px}
+.cpbtn::after{content:"";position:absolute;right:14px;top:50%;border:5px solid transparent;border-top-color:var(--ink-2);transform:translateY(-25%)}
+.cpbtn .gi{margin-right:6px}
+.cppanel{position:absolute;left:0;top:calc(100% + 4px);z-index:5;min-width:240px;max-width:100%;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.35);padding:6px;max-height:55vh;overflow:auto}
+.cppanel button{width:100%;display:flex;align-items:center;gap:10px;padding:10px 12px;border:0;background:transparent;border-radius:7px;cursor:pointer;text-align:left;color:inherit;font-size:15px}
+.cppanel button:hover,.cppanel button.on{background:var(--surface-2)}
+.cppanel .gn{flex:1;font-weight:700;color:var(--c)}.cppanel .ar{color:var(--c);font-size:13px}
+.cppanel .back{color:var(--c);font-weight:700;border-bottom:1px solid var(--line);border-radius:7px 7px 0 0;margin-bottom:4px}.pick2 select{flex:1;min-width:0}.pick2 #grpSel{flex:.7}
 #matForm .field select+input,#matForm .pick2+input{margin-top:6px}
 .mrow{display:grid;grid-template-columns:2fr 1.3fr .8fr .9fr auto;gap:6px;align-items:center;margin:0 0 8px;padding:8px;border:1.5px solid var(--accent);border-left-width:5px;border-radius:8px;background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
 .mrow .mno{grid-column:1/-1;font-size:13px;font-weight:700;color:var(--accent)}
@@ -351,7 +360,7 @@ dialog::backdrop{background:rgba(10,20,28,.55)}
   <div class="fields">
     <label class="field"><span>廠牌</span><select id="brandSel"></select><input type="text" name="brand" placeholder="請輸入廠牌" style="margin-top:6px"></label>
   </div>
-  <div class="field"><span>品名</span><div class="pick2"><select id="grpSel" aria-label="分類"></select><select id="nameSel" aria-label="品名"></select></div><input type="text" name="name" list="matNameList" autocomplete="off" required placeholder="請輸入品名"><datalist id="matNameList"></datalist></div>
+  <div class="field"><span>品名</span><div class="pick2"><select id="grpSel" aria-label="分類" hidden></select><select id="nameSel" aria-label="品名"></select><div class="cpick" id="namePick" hidden><button type="button" class="cpbtn" aria-haspopup="menu"></button><div class="cppanel" role="menu" hidden></div></div></div><input type="text" name="name" list="matNameList" autocomplete="off" placeholder="請輸入品名"><datalist id="matNameList"></datalist></div>
   <div class="fields">
     <div class="field"><span>規格</span><select id="specSel" aria-label="規格"></select><input type="text" name="spec" list="matSpecList" autocomplete="off" placeholder="例：1&quot;、3.5mm²"><datalist id="matSpecList"></datalist></div>
     <label class="field"><span>單位</span><input type="text" name="unit" placeholder="支、M、個…"></label>
@@ -774,11 +783,14 @@ const MAT_CATALOG=(()=>{const L=[],add=(cat,name,brand,unit,specs,alias,proj,sys
    F('遠端話機裝置','個',[''],'遠端話機,消防電話');
    F('自走式避難梯','座',[''],'避難梯')}
   // 消防設備分類（比照查驗 APP：先選分類再選品名）
-  const GRP={'火警':['火警綜合盤','偵煙式定址探測器','差動式定址探測器','定溫式定址探測器','偵煙式局限型探測器','遠端話機裝置'],'廣播':['廣播喇叭','音量控制器'],
-    '避難逃生':['出口標示燈','避難方向指示燈','緊急照明燈','樓層標示燈','避難器具標示牌','避難器具標示燈','救助袋','緩降機','自走式避難梯'],'消防栓箱':['綜合消防暗箱連體滅火器箱 2.0t']};
+  const GRP={'火警':['火警綜合盤','偵煙式定址探測器','差動式定址探測器','定溫式定址探測器','偵煙式局限型探測器','遠端話機裝置'],
+    '廣播避難':['廣播喇叭','音量控制器','出口標示燈','避難方向指示燈','緊急照明燈','樓層標示燈','避難器具標示牌','避難器具標示燈','救助袋','緩降機','自走式避難梯'],
+    '撒水':['綜合消防暗箱連體滅火器箱 2.0t'],'排煙':[]};
   for(const x of L)for(const g in GRP)if(GRP[g].includes(x.name))x.grp=g;
   return L})();
-const GRP_ORDER=['火警','廣播','避難逃生','消防栓箱'],grpSort=a=>a.sort((x,y)=>GRP_ORDER.indexOf(x)-GRP_ORDER.indexOf(y));
+/* 分類外觀比照查驗 APP 的設備選單 */
+const GRP_META={'火警':{c:'#e5534b',ic:'🔥'},'廣播避難':{c:'#3fb950',ic:'📢'},'撒水':{c:'#4493f8',ic:'💧'},'排煙':{c:'#a371f7',ic:'🌀'}};
+const GRP_ORDER=['火警','廣播避難','撒水','排煙'],grpSort=a=>a.sort((x,y)=>GRP_ORDER.indexOf(x)-GRP_ORDER.indexOf(y));
 const matKey=m=>m.cat+'|'+m.name+'|'+(m.spec||'');
 const catalogMissing=pid=>{const have=new Set(S.materials.filter(m=>m.projectId===pid).map(m=>catOf(m)+'|'+m.name+'|'+(m.spec||'')));return MAT_CATALOG.filter(c=>(!c.proj||c.proj===pid)&&!have.has(matKey(c)))};
 async function importCatalog(){const l=catalogMissing(curProj);if(!l.length)return toast('查驗 APP 的材料品項都已建立');
@@ -1423,14 +1435,30 @@ function openMat(m){editMat=m;const f=$('#matForm');$('#matDlgT').textContent=m?
   const drawPick=()=>{const l=MAT_CATALOG.filter(x=>x.cat===f.cat.value&&(!x.proj||x.proj===curProj)),gS=$('#grpSel'),nS=$('#nameSel'),sS=$('#specSel');
     const nm=f.name.value.trim(),hit=l.find(x=>x.name===nm),groups=grpSort([...new Set(l.map(x=>x.grp).filter(Boolean))]);
     const g=hit&&hit.grp||(groups.includes(gS.value)?gS.value:'');
-    gS.innerHTML=opt('','請選擇分類')+groups.map(x=>opt(x)).join('');gS.value=g;gS.hidden=!groups.length;
+    gS.innerHTML=opt('','請選擇分類')+groups.map(x=>opt(x)).join('');gS.value=g;gS.hidden=true;
     const names=[...new Set(l.filter(x=>!groups.length||!g||x.grp===g).map(x=>x.name))];
     nS.innerHTML=opt('','請選擇品名')+names.map(x=>opt(x)).join('')+opt(OTH,'其他（自行輸入）');nS.hidden=!l.length;
     nS.value=names.includes(nm)?nm:(nm||nS.dataset.other)?OTH:'';
-    f.name.hidden=!nS.hidden&&nS.value!==OTH;f.name.required=!f.name.hidden;nS.required=!nS.hidden&&!f.name.required;
+    const np=$('#namePick'),grouped=!!groups.length;np.hidden=!grouped;if(grouped){nS.hidden=true;
+      const isOther=!hit&&(nm||nS.dataset.other),gm=hit&&GRP_META[hit.grp]||{};
+      np.querySelector('.cpbtn').innerHTML=hit?`${gm.ic?`<span class="gi">${gm.ic}</span>`:''}${esc(nm)}`:isOther?'其他（自行輸入）':'<span class="muted">請選擇</span>';
+      f.name.hidden=!isOther}
+    else f.name.hidden=!nS.hidden&&nS.value!==OTH;
+    nS.required=false;f.name.required=false;   // 品名必填改在存檔時檢查（下拉與輸入框會切換顯示）
     const sp=hit?l.filter(x=>x.name===nm&&x.spec).map(x=>x.spec):[],sv=f.spec.value.trim();
     sS.innerHTML=opt('','請選擇規格')+sp.map(x=>opt(x)).join('')+opt(OTH,'其他（自行輸入）');sS.hidden=!sp.length;
     sS.value=sp.includes(sv)?sv:(sv||sS.dataset.other)?OTH:'';f.spec.hidden=!sS.hidden&&sS.value!==OTH};
+  const cpOpen=(lv)=>{const np=$('#namePick'),pn=np.querySelector('.cppanel'),l=MAT_CATALOG.filter(x=>x.cat===f.cat.value&&(!x.proj||x.proj===curProj));
+    const groups=grpSort([...new Set([...l.map(x=>x.grp).filter(Boolean),...(f.cat.value==='消防設備'?GRP_ORDER:[])])]),nm=f.name.value.trim();
+    if(!lv)pn.innerHTML=groups.map(g=>{const m=GRP_META[g]||{c:'var(--ink)'};return `<button type="button" data-cpg="${esc(g)}" style="--c:${m.c}"><span>${m.ic||''}</span><span class="gn">${esc(g)}</span><span class="ar">▶</span></button>`}).join('')+'<button type="button" data-cpo="1">其他</button>';
+    else{const m=GRP_META[lv]||{c:'var(--ink)'};pn.innerHTML=`<button type="button" class="back" data-cpb="1" style="--c:${m.c}">‹ ${m.ic||''} ${esc(lv)}</button>`+([...new Set(l.filter(x=>x.grp===lv).map(x=>x.name))].map(n=>`<button type="button" data-cpn="${esc(n)}" class="${n===nm?'on':''}">${esc(n)}</button>`).join('')||'<div class="muted" style="padding:8px 12px">尚無預設品項</div>')+'<button type="button" data-cpo="1" class="muted">其他（自行輸入）</button>'}
+    pn.hidden=false};
+  $('#namePick').onclick=e=>{const pn=$('#namePick .cppanel'),t=e.target.closest('button');if(!t)return;e.stopPropagation();
+    if(t.classList.contains('cpbtn')){if(pn.hidden){const h=MAT_CATALOG.find(x=>x.cat===f.cat.value&&x.name===f.name.value.trim());cpOpen(h&&h.grp||'')}else pn.hidden=true;return}
+    if(t.dataset.cpg)return cpOpen(t.dataset.cpg);if(t.dataset.cpb)return cpOpen('');
+    const nS=$('#nameSel');pn.hidden=true;f.spec.value='';delete $('#specSel').dataset.other;
+    if(t.dataset.cpo){nS.dataset.other='1';f.name.value='';f.name.oninput();f.name.focus()}else{delete nS.dataset.other;f.name.value=t.dataset.cpn;f.name.oninput()}};
+  if(!openMat.cpBound){openMat.cpBound=1;$('#matDlg').addEventListener('click',e=>{if(!e.target.closest('#namePick'))$('#namePick .cppanel').hidden=true})}
   $('#grpSel').onchange=()=>{const nm=f.name.value.trim();if(MAT_CATALOG.some(x=>x.name===nm)){f.name.value='';f.spec.value=''}delete $('#nameSel').dataset.other;f.name.oninput()};
   $('#nameSel').onchange=e=>{const v=e.target.value,nS=e.target;if(v===OTH){nS.dataset.other='1';f.name.value=''}else{delete nS.dataset.other;f.name.value=v}
     f.spec.value='';delete $('#specSel').dataset.other;f.name.oninput();if(v===OTH)f.name.focus()};
@@ -1476,6 +1504,7 @@ function drawRow(d){const f=$('#matForm'),O='__other',op=(v,t)=>`<option value="
   sS.onchange=()=>{const x=sS.value;if(x===O){sS.dataset.other='1';ms.value='';drawRow(d);ms.focus()}else{delete sS.dataset.other;ms.value=x;drawRow(d)}};
   mn.oninput=()=>{}}
 $('#matForm').addEventListener('submit',async e=>{if(!e.submitter||e.submitter.value!=='ok')return;const f=$('#matForm');
+  if(!f.name.value.trim()){e.preventDefault();toast('請先選擇或輸入品名');const b=$('#namePick');if(!b.hidden)b.querySelector('.cpbtn').click();else if(!$('#nameSel').hidden)$('#nameSel').focus();else f.name.focus();return}
   const same=(n,sp)=>!editMat&&matsOf(curProj).find(x=>NORM(x.name)===NORM(n)&&NORM(x.spec)===NORM(sp));   // 已有同名同規格就沿用，不重複建立
   const m=same(f.name.value.trim(),f.spec.value.trim())||editMat||{id:uid(),projectId:curProj,created:Date.now()};
   Object.assign(m,{name:f.name.value.trim(),spec:f.spec.value.trim(),unit:f.unit.value.trim(),alias:f.alias.value.trim(),cat:f.cat.value,sys:f.sys.value,brand:FIXED_BRAND[f.cat.value]||f.brand.value.trim()});
