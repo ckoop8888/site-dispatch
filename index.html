@@ -186,7 +186,7 @@ textarea{min-height:72px;resize:vertical}
 .preview{overflow-x:hidden}.preview .sheet{background:#fff;color:#000;margin:0 auto 18px;box-shadow:0 1px 6px rgba(0,0,0,.25);width:210mm;min-height:297mm;flex:none;padding:10mm;overflow:hidden;font-family:"DFKai-SB","BiauKai","標楷體","Microsoft JhengHei",serif;font-size:11pt;line-height:1.35;box-sizing:border-box}
 .csheet .ctop{text-align:center;font-size:12pt}.csheet h3{text-align:center;margin:2mm 0;font-size:15pt}.csheet .cno{text-align:right;margin-bottom:2mm;padding-right:42mm}
 .ctab{width:100%;border-collapse:collapse;table-layout:fixed}.ctab td{border:1px solid #000;padding:3px 5px;vertical-align:middle;font-size:10.5pt}.ctab .k,.ctab .c{text-align:center}.ctab .small{font-size:9.5pt}.ctab .sm9{font-size:9.5pt;line-height:1.35;vertical-align:top}.ctab u{text-underline-offset:2px}
-.csign{display:flex;justify-content:space-between;margin-top:3mm;padding:0 3mm}
+.csign{display:grid;grid-template-columns:repeat(3,1fr);margin-top:3mm;padding:0 3mm;min-height:14mm}   /* 三欄平均，標籤後留簽名空間 */
 .mtitle{font-size:18pt;color:#666;font-family:"Microsoft JhengHei",sans-serif;margin:0 0 2mm}
 .mhdr{border-collapse:collapse;width:100%;table-layout:fixed}.mhdr td{border-top:1px solid #aaa;border-bottom:1px solid #aaa;padding:2px 4px;font-size:10pt;color:#555;font-family:"Microsoft JhengHei",sans-serif;vertical-align:middle}
 .mhdr .k{line-height:1.15}.mhdr .k small{display:block;font-size:7pt;font-weight:700}.mhdr .v.vbig{font-size:12pt}
@@ -1480,7 +1480,7 @@ function delivCard(d){
 }
 /* ================= 材料自主檢查（自檢資料）：比照查驗 APP 材料查驗（基本資料＋多種管徑量測） ================= */
 /* 標準值來源（同查驗 APP）：CNS 1298 A/B 管表 1；CNS 1302 E 管南亞型錄（公差參照 CNS 1298）；CNS 6445 SGP、CNS 4626 Sch40 光南鋼鐵型錄；HDPE valsir 送審資料
-   EMT：JIS C 8305 外徑／厚度（公差未定，只記錄、不自動判定） */
+   EMT：JIS C 8305:2019 表4，外徑許容差 E19～E51 ±0.15、E63／E75 ±0.25；長度 3.66M；厚度無許容差只記錄 */
 const CK_STD={
   pvcA:{cns:'CNS 1298',sub:'A管',name:'PVC(A)',sizes:{'3/8':[18,0.2,1.8,0.4],'1/2':[22,0.2,1.8,0.4],'3/4':[26,0.2,1.8,0.4],'1':[34,0.3,1.8,0.4],'1-1/4':[42,0.3,1.8,0.4],'1-1/2':[48,0.4,1.8,0.4],'2':[60,0.5,1.8,0.4],'2-1/2':[76,0.5,2.7,0.6],'3':[89,0.5,2.7,0.6],'3-1/2':[100,0.6,2.7,0.6],'4':[114,0.6,3.1,0.8],'5':[140,0.8,4.1,0.8],'6':[165,1.0,5.1,0.8],'8':[216,1.3,6.5,1.0],'10':[267,1.6,7.8,1.2],'12':[318,1.9,9.2,1.4]}},
   pvcB:{cns:'CNS 1298',sub:'B管',name:'PVC(B)',sizes:{'3/8':[18,0.2,2.3,0.6],'1/2':[22,0.2,2.7,0.6],'3/4':[26,0.2,2.7,0.6],'1':[34,0.3,3.1,0.8],'1-1/4':[42,0.3,3.1,0.8],'1-1/2':[48,0.4,3.7,0.8],'2':[60,0.5,4.1,0.8],'2-1/2':[76,0.5,4.1,0.8],'3':[89,0.5,5.1,0.8],'3-1/2':[100,0.6,5.6,0.8],'4':[114,0.6,6.6,1.0],'5':[140,0.8,7.0,1.0],'6':[165,1.0,9.0,1.2],'8':[216,1.3,10.5,1.4],'10':[267,1.6,13.0,1.8],'12':[318,1.9,15.5,2.2]}},
@@ -1488,7 +1488,7 @@ const CK_STD={
   gi6445:{cns:'CNS 6445',sub:'CNS6445',name:'鍍鋅鋼管CNS 6445',sizes:{'1/2':[21.7,0.5,2.8],'3/4':[27.2,0.5,2.8],'1':[34.0,0.5,3.2],'1-1/4':[42.7,0.5,3.5],'1-1/2':[48.6,0.5,3.5],'2':[60.5,0.5,3.8],'2-1/2':[76.3,0.7,4.2],'3':[89.1,0.8,4.2],'3-1/2':[101.6,0.8,4.2],'4':[114.3,0.8,4.5],'5':[139.8,0.8,4.5],'6':[165.2,0.8,5.0],'8':[216.3,1.0,5.8],'10':[267.4,1.3,6.6],'12':[318.5,1.5,6.9]}},
   gi4626:{cns:'CNS 4626',sub:'CNS4626',name:'鍍鋅鋼管CNS 4626',sizes:{'1/2':[21.7,2.8],'3/4':[27.2,2.9],'1':[34.0,3.4],'1-1/4':[42.7,3.6],'1-1/2':[48.6,3.7],'2':[60.5,3.9],'2-1/2':[76.3,5.2],'3':[89.1,5.5],'3-1/2':[101.6,5.7],'4':[114.3,6.0],'5':[139.8,6.6],'6':[165.2,7.1],'8':[216.3,8.2],'10':[267.4,9.3],'12':[318.5,10.3]}},
   hdpe:{cns:'EN 1519',sub:'HDPE',name:'虹吸排水HDPE管',sizes:{'56':[56,3],'63':[63,3],'75':[75,3],'90':[90,3.5],'110':[110,4.3],'160':[160,6.2]}},
-  emt:{cns:'JIS C 8305',sub:'EMT',name:'EMT管',sizes:{'E19':[19.1,1.2],'E25':[25.4,1.2],'E31':[31.8,1.4],'E39':[38.1,1.4],'E51':[50.8,1.4],'E63':[63.5,1.6],'E75':[76.2,1.8]}}};
+  emt:{cns:'JIS C 8305',sub:'EMT',name:'EMT管',sizes:{'E19':[19.1,0.15,1.2],'E25':[25.4,0.15,1.2],'E31':[31.8,0.15,1.4],'E39':[38.1,0.15,1.4],'E51':[50.8,0.15,1.4],'E63':[63.5,0.25,1.6],'E75':[76.2,0.25,1.8]}}};   /* EMT：JIS C 8305:2019 表4 外徑許容差（E19～E51 ±0.15、E63／E75 ±0.25）；厚度未規定許容差，只記錄 */
 const CK_GRP={pvc:{subs:['pvcA','pvcB','pvcE'],cat:'PVC管',brand:'南亞',use:'PVC管'},gi:{subs:['gi6445','gi4626'],cat:'鍍鋅鋼管',brand:'高興昌',use:'鍍鋅鋼管'},hdpe:{subs:['hdpe'],cat:'虹吸排水HDPE管',brand:'VALSIR',use:'虹吸排水管'},emt:{subs:['emt'],cat:'EMT管',brand:'鑫陽',use:'EMT管'}};
 const grpOf=sub=>Object.keys(CK_GRP).find(g=>CK_GRP[g].subs.includes(sub))||'';
 const CK_NOM={pvcE:{'1/2':16,'3/4':20,'1':28,'1-1/4':35,'1-1/2':41,'2':52,'2-1/2':65,'3':80,'4':100,'5':125,'6':150,'8':200},
@@ -1512,7 +1512,7 @@ const nomMm=(sub,v)=>sub==='pvcE'?CK_NOM.pvcE[v]:/^pvc/.test(sub)?CK_NOM.pvc[v]:
 function ckStdFor(type,size){const S=CK_STD[type],v=S&&S.sizes[size];if(!v)return null;
   if(/^pvc/.test(type)){const big=['4','5','6','8','10','12'].includes(size);return {od:v[0],odTol:v[1],t:v[2],tPlus:v[3],tMinus:0,len:v[4]||(big?5:4)}}
   if(type==='hdpe')return {od:v[0],odTol:'',t:v[1],tPlus:'',tMinus:0,len:5};
-  if(type==='emt')return {od:v[0],odTol:'',t:v[1],tPlus:'',tMinus:'',len:3.66};
+  if(type==='emt')return {od:v[0],odTol:v[1],t:v[2],tPlus:'',tMinus:'',len:3.66};
   if(type==='gi6445')return {od:v[0],odTol:['1/2','3/4','1','1-1/4','1-1/2'].includes(size)?0.5:r2c(v[0]*0.01),t:v[2],tPlus:'',tMinus:Math.floor(v[2]*12.5+1e-9)/100,len:6.1};
   const od=v[0],t=v[1],small=['1/2','3/4','1'].includes(size);return {od,odTol:small?0.3:r2c(od*0.008),t,tPlus:t<3?0.3:r2c(t*0.1),tMinus:t<3?0.3:r2c(t*0.1),len:6}}
 /* 外觀打印（同查驗 APP pvcPrint） */
@@ -1566,8 +1566,8 @@ function viewCheck(id){
         :`<b class="grow">${esc(x.name)} <span class="muted">${esc(x.spec||'')}</span></b>`}
         <span class="grow"></span><span data-rres="${n}">${rr?`<span class="chip ${rr==='pass'?'ok':'ng'}">${ckResTxt(rr)}</span>`:''}</span>
         <button type="button" class="btn small danger" data-rdel="${n}">刪除</button></div>
-      ${pipe?`<div class="pgrid2"><div class="pcol"><span class="muted">標準值${x.sub==='emt'?'（JIS C 8305，公差請依送審資料填入）':''}</span>
-          <label>外徑 mm<div class="pm">${f('std','od','')}<i>±</i>${f('std','odTol',x.sub==='emt'?'待填':'')}</div></label>
+      ${pipe?`<div class="pgrid2"><div class="pcol"><span class="muted">標準值${x.sub==='emt'?'（JIS C 8305；厚度無許容差，只記錄）':''}</span>
+          <label>外徑 mm<div class="pm">${f('std','od','')}<i>±</i>${f('std','odTol','')}</div></label>
           <label>厚度 mm<div class="pm">${f('std','t','')}<i>+</i>${f('std','tPlus','不規定')}<i>−</i>${f('std','tMinus','0')}</div></label>
           <label>長度 M${f('std','len','4')}</label></div>
         <div class="pcol"><span class="muted">實際值</span>
