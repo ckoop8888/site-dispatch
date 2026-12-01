@@ -217,6 +217,7 @@ input.bad{border-color:var(--ng)!important;color:var(--ng)}.pwarn{color:var(--ng
 .cktag{border-top:1px solid var(--line);padding:8px 0}.cktag .phs{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.cktag .ph{position:relative}.cktag .ph img{width:96px;height:72px;object-fit:cover;border-radius:6px;cursor:zoom-in}
 .cktag .phdel{position:absolute;top:2px;right:2px;border:0;border-radius:50%;width:22px;height:22px;background:rgba(0,0,0,.6);color:#fff;cursor:pointer}
 .good{color:var(--ok)}.bad{color:var(--ng)}
+.unck{display:inline-block;font-size:11px;font-weight:700;color:var(--ng);border:1px solid var(--ng);border-radius:999px;padding:0 7px;margin-bottom:3px}
 .ckst{display:flex;justify-content:flex-end;margin-top:-2px}
 .mstiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.mstiles .stile{min-height:0;padding:8px 10px;gap:2px;flex-direction:row;flex-wrap:wrap;align-items:center;column-gap:8px}
 .mstiles .stile .ic{width:26px;height:26px}.mstiles .stile .ic svg{width:16px;height:16px}.mstiles .stile b{font-size:15px}.mstiles .stile small{flex-basis:100%;font-size:11px}
@@ -1416,7 +1417,18 @@ async function sendReport(){
 
 /* ----- 材料進場 ----- */
 function matRow(m){const r=recvOf(m.id),pc=m.plan?Math.min(100,r/m.plan*100):0;
-  return `<tr data-go="matitem/${m.id}" style="cursor:pointer"><td>${sysTags(matSys(m))}<b>${esc(m.name)}</b> <span class="muted">${esc(m.spec)}</span>${matBrand(m)?`<div class="muted" style="font-size:12px">${esc(matBrand(m))}</div>`:''}${r?(checksOf(m.id).length?'<div><span class="chip ok" style="font-size:11px">✅ 已填寫自檢表</span></div>':'<div><span class="chip ng" style="font-size:11px">⚠ 未填寫自檢表</span></div>'):''}${m.plan?`<div class="bar ${r>m.plan?'over':''}" style="margin-top:4px"><i style="width:${pc}%"></i></div>`:''}</td><td class="n">${r?fmtN(r)+' '+esc(m.unit):'—'}${recvM(m.id)?`<div class="muted" style="font-size:11px">${mTxt(recvM(m.id))}</div>`:''}${uninspQty(m.id)?`<div style="font-size:11px;color:var(--warn);font-weight:700">未查驗 ${fmtN(uninspQty(m.id))}</div>`:''}</td></tr>`}
+  return `<tr data-go="matitem/${m.id}" style="cursor:pointer"><td>${sysTags(matSys(m))}<b>${esc(m.name)}</b> <span class="muted">${esc(m.spec)}</span>${matBrand(m)?`<div class="muted" style="font-size:12px">${esc(matBrand(m))}</div>`:''}${r?(checksOf(m.id).length?'<div><span class="chip ok" style="font-size:11px">✅ 已填寫自檢表</span></div>':'<div><span class="chip ng" style="font-size:11px">⚠ 未填寫自檢表</span></div>'):''}${m.plan?`<div class="bar ${r>m.plan?'over':''}" style="margin-top:4px"><i style="width:${pc}%"></i></div>`:''}</td><td class="n">${uninspQty(m.id)?'<div class="unck">未查驗</div>':''}${r?fmtN(r)+' '+esc(m.unit):'—'}${recvM(m.id)?`<div class="muted" style="font-size:11px">${mTxt(recvM(m.id))}</div>`:''}</td></tr>`}
+/* 同一張進場單的同類品項合併成一筆顯示（例：PVC(B) 1-1/2 與 2"），自檢表可一起新增 */
+function matBundles(list){const ids=new Set(list.map(m=>m.id)),P={},f=x=>P[x]===x?x:(P[x]=f(P[x]));list.forEach(m=>P[m.id]=m.id);
+  const byId=Object.fromEntries(list.map(m=>[m.id,m])),key=m=>catOf(m)+'|'+(grpOf(ckType(m))||m.name);
+  for(const d of S.deliveries){if(d.deleted)continue;const ls=[...new Set((d.lines||[]).map(l=>l.matId).filter(i=>ids.has(i)))];
+    for(let i=0;i<ls.length;i++)for(let j=i+1;j<ls.length;j++)if(key(byId[ls[i]])===key(byId[ls[j]]))P[f(ls[j])]=f(ls[i])}
+  const g={};for(const m of list)(g[f(m.id)]=g[f(m.id)]||[]).push(m);return Object.values(g)}
+const bundleOf=m=>matBundles(matsOf(m.projectId).filter(x=>recvOf(x.id)>0)).find(b=>b.some(x=>x.id===m.id))||[m];
+function matRowG(ms){if(ms.length===1)return matRow(ms[0]);const m=ms[0],ck=ms.filter(x=>checksOf(x.id).length).length,un=ms.reduce((a,x)=>a+uninspQty(x.id),0);
+  const nm=[...new Set(ms.map(x=>x.name))].join('／');
+  return `<tr data-go="matitem/${ms.map(x=>x.id).join(',')}" style="cursor:pointer"><td>${sysTags([...new Set(ms.flatMap(x=>String(matSys(x)||'').split('＋')).filter(Boolean))].join('＋'))}<b>${esc(nm)}</b> <span class="muted">${ms.map(x=>esc(x.spec)).join('、')}</span>${matBrand(m)?`<div class="muted" style="font-size:12px">${esc(matBrand(m))}</div>`:''}<div><span class="chip ${ck===ms.length?'ok':'ng'}" style="font-size:11px">${ck===ms.length?'✅ 已填寫自檢表':'⚠ 未填寫自檢表'}</span></div></td>
+    <td class="n">${un?'<div class="unck">未查驗</div>':''}${ms.map(x=>`<div class="num" style="white-space:nowrap"><span class="muted" style="font-size:12px">${esc(x.spec)}</span> ${fmtN(recvOf(x.id))} ${esc(x.unit)}${recvM(x.id)?` <span class="muted" style="font-size:11px">${mTxt(recvM(x.id))}</span>`:''}</div>`).join('')}</td></tr>`}
 /* 指定的品項（auto）不用按「比照查驗 APP 建立」：管理者打開材料進場時自動建立；每台裝置只建一次，之後刪除不會再冒出來 */
 async function seedAutoMats(pid){if(!isAdmin()||seedAutoMats.busy)return;
   const l=catalogMissing(pid).filter(c=>c.auto&&!LS.get('seed_'+pid+'|'+matKey(c)));if(!l.length)return;seedAutoMats.busy=1;
@@ -1465,7 +1477,7 @@ function viewMat(){
     <section><p class="label">已進場材料（${arrived.length}）${matSysSel?`<button class="btn small" data-matsys="${esc(matSysSel)}" style="margin-left:8px">收合</button>`:''}</p>
     ${arrived.length?(()=>{const gs=matSysGroups(arrived),cur=gs.find(g=>g.k===matSysSel);   // 依系統分按鈕，點進去才顯示該系統的進場材料
       return `<div class="stiles mstiles ${cur?'dim':''}">${gs.map(g=>`<button class="stile ${g.k===matSysSel?'on':''}" data-matsys="${esc(g.k)}" style="--c:${g.c}"><span class="ic"><svg viewBox="0 0 24 24">${g.ic}</svg></span><b>${esc(g.k)}</b><small>${g.l.length} 項${g.un?` · 未查驗 ${g.un}`:''}</small></button>`).join('')}</div>
-        ${cur&&!cur.l.length?`<div class="empty" style="margin-top:10px">${esc(cur.k)}目前還沒有進場材料</div>`:''}${cur&&cur.l.length?`<div class="panel" style="padding:4px 10px;margin-top:10px;border-top:3px solid ${cur.c}"><table class="mtab"><thead><tr><th>${esc(cur.k)} · 品名／規格</th><th style="text-align:right">已進場</th></tr></thead><tbody>${cur.l.map(matRow).join('')}</tbody></table></div>`:''}`})()
+        ${cur&&!cur.l.length?`<div class="empty" style="margin-top:10px">${esc(cur.k)}目前還沒有進場材料</div>`:''}${cur&&cur.l.length?`<div class="panel" style="padding:4px 10px;margin-top:10px;border-top:3px solid ${cur.c}"><table class="mtab"><thead><tr><th>${esc(cur.k)} · 品名／規格</th><th style="text-align:right">已進場</th></tr></thead><tbody>${matBundles(cur.l).map(matRowG).join('')}</tbody></table></div>`:''}`})()
       :`<div class="empty">目前還沒有材料進場。<br>拍出貨單登錄後，進場的品項和數量會顯示在這裡。</div>`}</section>
     ${delivSection('u','進場紀錄 · 未查驗',dl.filter(d=>!d.inspected),dl.length?'全部已查驗':'尚無進場紀錄')}
     ${dl.some(d=>d.inspected)?delivSection('i','進場紀錄 · 已查驗',dl.filter(d=>d.inspected),''):''}`;
@@ -1558,7 +1570,7 @@ const checksOf=mid=>{const m=S.materials.find(x=>x.id===mid)||{},sub=ckType(m),s
 /* ----- 自檢資料編輯頁 ----- */
 let ckDraft=null;
 function viewCheck(id){
-  let c;if(id.startsWith('new-')){const m=S.materials.find(x=>x.id===id.slice(4));if(!m)return go('mat');if(!ckDraft||!ckDraft._new||ckDraft._from!==m.id)ckDraft={...newCheck(m),_new:1,_from:m.id};c=ckDraft}
+  let c;if(id.startsWith('new-')){const ids=id.slice(4),ms=ids.split(',').map(i=>S.materials.find(x=>x.id===i)).filter(Boolean),m=ms[0];if(!m)return go('mat');if(!ckDraft||!ckDraft._new||ckDraft._from!==ids){const nc=newCheck(m);for(const o of ms.slice(1)){const sb=ckType(o);nc.rows.push(nc.grp!=='other'&&sb?ckNewRow(sb,ckSize(sb,o.spec),o):ckNewOther(o))}ckDraft={...nc,_new:1,_from:ids}}c=ckDraft}
   else{const o=S.checks.find(x=>x.id===id);if(!o)return go('mat');if(!ckDraft||ckDraft.id!==o.id){ckDraft=JSON.parse(JSON.stringify(o));const cd=ckDraft;ckUnband(cd).then(ch=>{if(ch&&ckDraft===cd&&location.hash==='#chk/'+id){const y=scrollY;viewCheck(id);scrollTo(0,y)}})}c=ckDraft}
   const pipe=c.grp!=='other',G=CK_GRP[c.grp],v=x=>esc(x??''),res=ckRes(c);
   setTop('自主檢查・'+(pipe?G.cat:c.matName||'材料'),proj(c.projectId).name,c._from?'matitem/'+c._from:'mat');
@@ -1799,6 +1811,7 @@ async function viewCheckPrint(id){const c0=S.checks.find(x=>x.id===id);if(!c0)re
   draw()}
 
 function viewMatItem(id){
+  if(id.includes(',')){const ms=id.split(',').map(i=>S.materials.find(x=>x.id===i)).filter(Boolean);if(ms.length>1)return viewMatGroup(ms,id);id=(ms[0]||{}).id||''}
   const m=S.materials.find(x=>x.id===id);if(!m)return go('mat');
   const rows=S.deliveries.flatMap(d=>(d.lines||[]).filter(l=>l.matId===id).map(l=>({d,l}))).sort((a,b)=>b.d.at-a.d.at),r=recvOf(id);
   setTop(m.name,m.spec,'mat');
@@ -1812,6 +1825,23 @@ function viewMatItem(id){
         <div class="m">${(c.rows||[]).map(x=>`<span>${esc(c.grp==='other'?x.name+' '+(x.spec||''):sizeLabel(x.sub,x.size||'?'))}</span>`).join('')}<span>${esc(c.byName||'')}</span></div></button>`}).join('')||'<div class="empty">尚無自檢資料，按「＋ 新增自檢資料」開始。</div>'}</div></section>
     <section><p class="label">進場明細（${rows.length}）</p><div class="list">${rows.map(({d,l})=>`<button class="card" data-go="deliv/${d.id}"><div class="row"><span class="t grow num">+ ${fmtN(num(l.qty))} ${esc(l.unit||m.unit)}${lineM(l)?`（${mTxt(lineM(l))}）`:''}</span><span class="muted num">${fmtTs(d.at).slice(0,16)}</span></div><div class="m"><span>${esc(d.supplier||'')}</span>${d.docNo?`<span>單號 ${esc(d.docNo)}</span>`:''}<span>${esc(d.byName)}</span></div></button>`).join('')||'<div class="empty">尚無進場紀錄</div>'}</div></section>`;
   if($('#editMat'))$('#editMat').onclick=()=>openMat(m);
+  setBar(`<span class="grow"></span><label class="btn primary" for="docIn">📷 拍出貨單</label>`);
+}
+/* 同一張單合併的品項：各規格分行顯示，自檢表一起新增 */
+function viewMatGroup(ms,ids){const m=ms[0],nm=[...new Set(ms.map(x=>x.name))].join('／');
+  const cks=[...new Map(ms.flatMap(x=>checksOf(x.id)).map(c=>[c.id,c])).values()].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.at-a.at);
+  const rows=S.deliveries.filter(d=>!d.deleted).flatMap(d=>(d.lines||[]).filter(l=>ms.some(x=>x.id===l.matId)).map(l=>({d,l}))).sort((a,b)=>b.d.at-a.d.at);
+  setTop(nm,ms.map(x=>x.spec).join('、'),'mat');
+  $('#app').innerHTML=`<section class="panel">
+      <div class="row"><b class="grow" style="font-size:15px">${sysTags([...new Set(ms.flatMap(x=>String(matSys(x)||'').split('＋')).filter(Boolean))].join('＋'))}${esc(nm)} <span class="muted">${ms.map(x=>esc(x.spec)).join('、')}</span></b></div>
+      ${matBrand(m)?`<div class="muted" style="font-size:13px">${esc(matBrand(m))}</div>`:''}
+      <div style="margin-top:6px">${ms.map(x=>`<div class="row" style="padding:4px 0;border-top:1px solid var(--line)"><span class="grow num"><b>${esc(x.spec)}</b>　<b>${fmtN(recvOf(x.id))} ${esc(x.unit)}</b>${recvM(x.id)?` <b style="color:var(--ok)">＝ ${mTxt(recvM(x.id))}</b>`:''}${x.len?` <span class="muted" style="font-size:12px">（一支 ${fmtN(x.len)} m）</span>`:''}</span>${isAdmin()?`<button class="btn small" data-editmat="${x.id}">編輯</button>`:''}</div>`).join('')}</div>
+    </section>
+    <section><div class="lhead"><p class="label">自主檢查（${cks.length}）</p><button class="btn small primary" onclick="ckDraft=null" data-go="chk/new-${ids}">＋ 新增自檢資料</button></div>
+      <div class="list">${cks.map(c=>{const r=ckRes(c),ph=(c.rows||[]).reduce((a,x)=>a+(x.photos||[]).length,0);return `<button class="card" data-go="chk/${c.id}"><div class="row"><span class="t grow num">${esc(c.date)}　${esc(c.matName||'')}</span>${r?`<span class="chip ${r==='pass'?'ok':'ng'}">${ckResTxt(r)}</span>`:'<span class="chip na">未判定</span>'}<span class="chip na">📷 ${ph}</span></div>
+        <div class="m">${(c.rows||[]).map(x=>`<span>${esc(c.grp==='other'?x.name+' '+(x.spec||''):sizeLabel(x.sub,x.size||'?'))}</span>`).join('')}<span>${esc(c.byName||'')}</span></div></button>`}).join('')||'<div class="empty">尚無自檢資料，按「＋ 新增自檢資料」會把以上規格一起加入同一張自檢表。</div>'}</div></section>
+    <section><p class="label">進場明細（${rows.length}）</p><div class="list">${rows.map(({d,l})=>{const x=ms.find(y=>y.id===l.matId);return `<button class="card" data-go="deliv/${d.id}"><div class="row"><span class="t grow num">${esc(x.spec)}　+ ${fmtN(num(l.qty))} ${esc(l.unit||x.unit)}${lineM(l)?`（${mTxt(lineM(l))}）`:''}</span><span class="muted num">${fmtTs(d.at).slice(0,16)}</span></div><div class="m"><span>${esc(d.supplier||'')}</span>${d.docNo?`<span>單號 ${esc(d.docNo)}</span>`:''}<span>${esc(d.byName)}</span></div></button>`}).join('')||'<div class="empty">尚無進場紀錄</div>'}</div></section>`;
+  $('#app').querySelectorAll('[data-editmat]').forEach(b=>b.onclick=e=>{e.stopPropagation();openMat(S.materials.find(x=>x.id===b.dataset.editmat))});
   setBar(`<span class="grow"></span><label class="btn primary" for="docIn">📷 拍出貨單</label>`);
 }
 const canInsp=()=>isCollab()||isAdder();   // 新增者可送出查驗回報，但不能回復未查驗
