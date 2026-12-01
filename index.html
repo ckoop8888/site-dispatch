@@ -1347,7 +1347,8 @@ function viewMatItem(id){
 async function updateDeliv(d,fields){
   if(!isCollab())return toast('只有管理者或協作者可以標示查驗');
   Object.assign(d,fields);await IDB.put('deliveries',d);
-  if(Cloud.on)Cloud.col('deliveries').doc(d.id).update(clean(fields)).catch(e=>Cloud.fail(e));
+  if(Cloud.on)Cloud.col('deliveries').doc(d.id).update(clean(fields)).catch(e=>{Cloud.fail(e);
+    if(e.code==='permission-denied')alert('查驗結果沒有存到雲端，畫面會退回原狀態。\n\n原因：Firebase 雲端規則尚未更新，目前不允許修改進場紀錄。\n請管理者到 Firebase 主控台 → Firestore →「規則」，貼上 GitHub 上最新的 firestore.rules 並按「發布」，再重新查驗。')});
 }
 function viewDeliv(id){
   const d=S.deliveries.find(x=>x.id===id);if(!d)return go('mat');
