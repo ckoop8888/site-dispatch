@@ -1353,7 +1353,7 @@ function viewDeliv(id){
     </section>
     <section class="panel"><div class="row"><b class="grow">材料查驗</b>${inspChip(d)}</div>
       ${d.inspected?`<div style="margin-top:6px"><b class="num">查驗時間：${fmtTs(d.inspOn||d.inspAt).slice(0,16)}</b><div class="muted">${esc(d.inspBy||'')} 於 ${fmtTs(d.inspAt).slice(0,16)} 標示${d.inspNote?`<br>備註：${esc(d.inspNote)}`:''}</div></div>`:`<div class="muted" style="margin-top:6px">尚未查驗。查驗完成後由管理者或協作者標示。</div>`}
-      ${isCollab()?`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:8px">${d.inspected?'<button class="btn small" id="doInsp">✏️ 修改查驗時間／備註</button><button class="btn small danger" id="uninsp">↩ 回復未查驗</button>':'<button class="btn small ok" id="doInsp">✅ 標示為已查驗</button>'}</div>
+      ${isCollab()?`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:8px">${d.inspected?'<button class="btn small" id="doInsp">✏️ 修改查驗時間／備註</button><button class="btn small danger" id="uninsp">↩ 回復未查驗</button>':'<button class="btn small ok" id="doInsp">✅ 查驗回報</button>'}</div>
       <form id="inspForm" hidden style="margin-top:10px;display:grid;gap:8px">
         <div class="fields"><label class="field"><span>查驗日期</span><input type="date" name="d" required></label><label class="field"><span>查驗時間</span><input type="time" name="t" required></label></div>
         <label class="field"><span>備註（選填，例：查驗表編號、合格）</span><input type="text" name="note"></label>
