@@ -333,12 +333,13 @@ dialog::backdrop{background:rgba(10,20,28,.55)}
 .cppanel .gn{flex:1;font-weight:700;color:var(--c)}.cppanel .ar{color:var(--c);font-size:13px}
 .cppanel .back{color:var(--c);font-weight:700;border-bottom:1px solid var(--line);border-radius:7px 7px 0 0;margin-bottom:4px}.pick2 select{flex:1;min-width:0}.pick2 #grpSel{flex:.7}
 #matForm .field select+input,#matForm .pick2+input{margin-top:6px}
-.mrow.nolen{grid-template-columns:2fr 1.3fr .8fr .9fr auto}
-.mrow{display:grid;grid-template-columns:2fr 1.3fr .7fr .75fr .8fr auto;gap:6px;align-items:center;margin:0 0 8px;padding:8px;border:1.5px solid var(--accent);border-left-width:5px;border-radius:8px;background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
+.mrow.nolen{grid-template-columns:1.8fr 1.2fr .65fr .9fr auto}
+.mrow{display:grid;grid-template-columns:1.8fr 1.2fr .65fr .95fr .9fr auto;gap:6px;align-items:center;margin:0 0 8px;padding:8px;border:1.5px solid var(--accent);border-left-width:5px;border-radius:8px;background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
+.mrow .mlb{font-size:12px;color:var(--ink-2);margin-bottom:-3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mrow.nolen .mlbL{display:none}
 .mrow .mno{grid-column:1/-1;font-size:13px;font-weight:700;color:var(--accent)}
 #matAddRow{border:1.5px dashed var(--accent);color:var(--accent);font-weight:700}.mrow input{min-width:0}
 .mnc,.msc{display:flex;flex-direction:column;gap:4px;min-width:0}.mnc select,.msc select{min-width:0}
-@media (max-width:520px){.mrow{grid-template-columns:1fr 1fr}.mrow .mnc{grid-column:1/-1}}
+@media (max-width:520px){.mrow{grid-template-columns:1fr 1fr}.mrow .mlb{display:none}.mrow .mnc{grid-column:1/-1}}
 .dlg .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 #viewDlg{width:auto;max-width:calc(100vw - 16px);background:#000;border:0}
 #viewDlg img{display:block;max-width:calc(100vw - 16px);max-height:calc(100dvh - 70px);margin:auto}
@@ -416,7 +417,7 @@ dialog::backdrop{background:rgba(10,20,28,.55)}
     <div class="field"><span>規格</span><select id="specSel" aria-label="規格"></select><input type="text" name="spec" list="matSpecList" autocomplete="off" placeholder="例：1&quot;、3.5mm²"><datalist id="matSpecList"></datalist></div>
     <label class="field"><span>單位</span><input type="text" name="unit" placeholder="支、M、個…"></label>
     <label class="field"><span id="matQtyL">進場數量</span><input type="number" name="qty" min="0" step="any" inputmode="decimal" placeholder="選填，填了就登錄一筆進場"></label>
-    <label class="field" id="lenBox"><span>一支幾米</span><input type="number" name="len" min="0" step="any" inputmode="decimal" placeholder="例：4"></label>
+    <label class="field" id="lenBox"><span>長度(x/米)</span><input type="number" name="len" min="0" step="any" inputmode="decimal" placeholder="例：4"></label>
   </div>
   <div id="mtrOut" class="mtr" hidden></div>
   <label class="field"><span>出貨單上的其他寫法（逗號分隔，幫助自動辨識）</span><input type="text" name="alias" placeholder="例：硬質管,PVC管"></label>
@@ -1946,7 +1947,7 @@ function openMat(m){editMat=m;const f=$('#matForm');$('#matDlgT').textContent=m?
 $('#matAddRow').onclick=()=>{const f=$('#matForm'),rows=[...$('#matMore').children],last=rows[rows.length-1];
   const pv=last?{n:last.querySelector('.mn').value,u:last.querySelector('.mu').value,l:last.querySelector('.ml').value}:{n:f.name.value,u:f.unit.value,l:f.len.value};   // 預設沿用上一列品名、單位（常見：同管材不同管徑）
   const d=document.createElement('div');d.className='mrow';
-  d.innerHTML=`<span class="mno"></span><div class="mnc"><select class="mnS" aria-label="品名"></select><input type="text" class="mn" autocomplete="off" placeholder="輸入品名" value="${esc(pv.n)}"></div><div class="msc"><select class="msS" aria-label="規格"></select><input type="text" class="ms" autocomplete="off" placeholder="規格"></div><input type="text" class="mu" placeholder="單位" value="${esc(pv.u)}"><input class="ml" type="number" min="0" step="any" inputmode="decimal" placeholder="米/支" title="一支幾米" value="${esc(pv.l||'')}"><input class="mq" type="number" min="0" step="any" inputmode="decimal" placeholder="進場數量"><button class="btn small danger" type="button" aria-label="刪除此列">✕</button>`;
+  d.innerHTML=`<span class="mno"></span><span class="mlb">品名</span><span class="mlb">規格</span><span class="mlb">單位</span><span class="mlb mlbL">長度(x/米)</span><span class="mlb">進場數量</span><span class="mlb"></span><div class="mnc"><select class="mnS" aria-label="品名"></select><input type="text" class="mn" autocomplete="off" placeholder="輸入品名" value="${esc(pv.n)}"></div><div class="msc"><select class="msS" aria-label="規格"></select><input type="text" class="ms" autocomplete="off" placeholder="規格"></div><input type="text" class="mu" placeholder="單位" value="${esc(pv.u)}"><input class="ml" type="number" min="0" step="any" inputmode="decimal" placeholder="例：4" title="長度(x/米)" value="${esc(pv.l||'')}"><input class="mq" type="number" min="0" step="any" inputmode="decimal" placeholder="數量"><button class="btn small danger" type="button" aria-label="刪除此列">✕</button>`;
   const num=()=>[...$('#matMore').children].forEach((x,i)=>x.querySelector('.mno').textContent=`＋ 第 ${i+2} 項（同一張單）`);
   d.querySelector('button').onclick=()=>{d.remove();num()};$('#matMore').append(d);num();drawRow(d);(d.querySelector('.msS').hidden?d.querySelector('.ms'):d.querySelector('.msS')).focus()};
 /* 列的一支幾米：沒手填就依記錄自動帶入 */
