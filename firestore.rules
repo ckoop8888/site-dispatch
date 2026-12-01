@@ -66,7 +66,8 @@ service cloud.firestore {
     match /dp_deliveries/{id} {
       allow read: if member();
       allow create: if member() && stamped();
-      allow update: if false;
+      // 材料查驗：管理者、協作者可標示已查驗（含查驗日期時間、備註）或回復未查驗；進場內容不可改
+      allow update: if collab() && changedOnly(['inspected', 'inspOn', 'inspBy', 'inspByEmail', 'inspAt', 'inspNote']);
       allow delete: if admin();
     }
     match /dp_photos/{id} {

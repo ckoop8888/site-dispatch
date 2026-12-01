@@ -65,7 +65,7 @@ main{max-width:880px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-rig
 .btn.block{width:100%}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 .btn:focus-visible,.iconbtn:focus-visible,.pbtn:focus-visible,.card:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-select,input[type=text],input[type=date],input[type=number],input[type=email],textarea{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:9px 10px;min-height:42px}
+select,input[type=text],input[type=date],input[type=time],input[type=number],input[type=email],textarea{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:9px 10px;min-height:42px}
 input[readonly]{background:var(--surface-2);color:var(--ink-2)}
 textarea{min-height:72px;resize:vertical}
 .field{display:flex;flex-direction:column;gap:4px;min-width:0}
@@ -1342,17 +1342,26 @@ function viewDeliv(id){
       ${d.photo?`<img class="docimg" data-ph="${d.photo}" data-view="${d.photo}" alt="出貨單" style="margin-top:10px">`:'<div class="muted" style="margin-top:8px">（新增品項時手動登錄，沒有出貨單照片）</div>'}
     </section>
     <section class="panel"><div class="row"><b class="grow">材料查驗</b>${inspChip(d)}</div>
-      ${d.inspected?`<div class="muted" style="margin-top:6px">${esc(d.inspBy||'')} 於 ${fmtTs(d.inspAt).slice(0,16)} 標示已查驗${d.inspNote?`<br>備註：${esc(d.inspNote)}`:''}</div>`:`<div class="muted" style="margin-top:6px">尚未查驗。查驗完成後由管理者或協作者標示。</div>`}
-      ${isCollab()?`<div class="row" style="margin-top:8px">${d.inspected?'<button class="btn small" id="uninsp">改回未查驗</button>':'<button class="btn small ok" id="doInsp">✅ 標示為已查驗</button>'}</div>`:''}
+      ${d.inspected?`<div style="margin-top:6px"><b class="num">查驗時間：${fmtTs(d.inspOn||d.inspAt).slice(0,16)}</b><div class="muted">${esc(d.inspBy||'')} 於 ${fmtTs(d.inspAt).slice(0,16)} 標示${d.inspNote?`<br>備註：${esc(d.inspNote)}`:''}</div></div>`:`<div class="muted" style="margin-top:6px">尚未查驗。查驗完成後由管理者或協作者標示。</div>`}
+      ${isCollab()?`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:8px">${d.inspected?'<button class="btn small" id="doInsp">✏️ 修改查驗時間／備註</button><button class="btn small danger" id="uninsp">↩ 回復未查驗</button>':'<button class="btn small ok" id="doInsp">✅ 標示為已查驗</button>'}</div>
+      <form id="inspForm" hidden style="margin-top:10px;display:grid;gap:8px">
+        <div class="fields"><label class="field"><span>查驗日期</span><input type="date" name="d" required></label><label class="field"><span>查驗時間</span><input type="time" name="t" required></label></div>
+        <label class="field"><span>備註（選填，例：查驗表編號、合格）</span><input type="text" name="note"></label>
+        <div class="row" style="justify-content:flex-end;gap:8px"><button class="btn small" type="button" id="inspCancel">取消</button><button class="btn small ok" type="submit">確認已查驗</button></div>
+      </form>`:''}
     </section>
     <section class="panel" style="padding:4px 10px"><table class="mtab"><thead><tr><th>品項</th><th style="text-align:right">數量</th></tr></thead><tbody>
       ${(d.lines||[]).map(l=>`<tr ${S.materials.some(m=>m.id===l.matId)?`data-go="matitem/${l.matId}" style="cursor:pointer"`:''}><td>${esc(l.name)}</td><td class="n">${fmtN(num(l.qty))} ${esc(l.unit||'')}</td></tr>`).join('')}</tbody></table></section>
     ${isAdmin()?'<button class="btn danger small" id="delDeliv" style="align-self:flex-start">刪除此筆（登錄錯誤時）</button>':''}`;
   hydratePhotos();
   if($('#delDeliv'))$('#delDeliv').onclick=async()=>{if(!confirm('刪除這筆進場紀錄？已進場數量會一併扣除（7 天內可在刪除暫存區復原）。'))return;await softDelete('deliveries',d);go('mat')};
-  if($('#doInsp'))$('#doInsp').onclick=async()=>{const note=prompt('標示為已查驗。備註（選填，例：查驗表編號、合格）：','');if(note===null)return;const m=me();
-    await updateDeliv(d,{inspected:true,inspBy:m.name,inspByEmail:m.email||'',inspAt:Date.now(),inspNote:note.trim()});toast('已標示為已查驗');render()};
-  if($('#uninsp'))$('#uninsp').onclick=async()=>{if(!confirm('改回未查驗？'))return;await updateDeliv(d,{inspected:false});toast('已改回未查驗');render()};
+  /* 標示已查驗：可填實際查驗日期與時間（預設現在）；已查驗可修改或回復未查驗 */
+  const iF=$('#inspForm');
+  if($('#doInsp'))$('#doInsp').onclick=()=>{const t=new Date(d.inspOn||Date.now());iF.d.value=`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`;iF.t.value=`${pad(t.getHours())}:${pad(t.getMinutes())}`;iF.note.value=d.inspNote||'';iF.hidden=false;iF.style.display='grid';iF.d.focus()};
+  if(iF){$('#inspCancel').onclick=()=>{iF.hidden=true;iF.style.display='none'};iF.style.display='none';
+    iF.onsubmit=async e=>{e.preventDefault();const on=new Date(iF.d.value+'T'+iF.t.value).getTime();if(!on)return toast('請填查驗日期與時間');if(on>Date.now()+60000)return toast('查驗時間不能晚於現在');const m=me(),was=d.inspected;
+      await updateDeliv(d,{inspected:true,inspOn:on,inspBy:m.name,inspByEmail:m.email||'',inspAt:Date.now(),inspNote:iF.note.value.trim()});toast(was?'已更新查驗紀錄':'已標示為已查驗');render()}}
+  if($('#uninsp'))$('#uninsp').onclick=async()=>{if(!confirm('回復為未查驗？'))return;await updateDeliv(d,{inspected:false});toast('已回復為未查驗');render()};
   setBar('');
 }
 let editMat=null;
