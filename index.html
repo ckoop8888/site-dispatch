@@ -692,9 +692,9 @@ const reportsOf=tid=>S.reports.filter(r=>r.taskId===tid).sort((a,b)=>b.at-a.at);
 const lastRep=tid=>reportsOf(tid)[0];
 const progOf=tid=>{const r=lastRep(tid);return r?r.progress:0};
 /* 材料類別與預設品項：比照「現場施工查驗」APP 的材料查驗（管材種類、廠牌、規格清單相同） */
-const MAT_CATS=['PVC管','鍍鋅鋼管','虹吸排水HDPE管','電線','風管','接線盒','吊架','配電箱盤','其他材料'];
+const MAT_CATS=['PVC管','鍍鋅鋼管','虹吸排水HDPE管','電線','風管','接線盒','吊架','配電箱盤','消防設備','其他材料'];
 const catOf=m=>MAT_CATS.includes(m.cat)?m.cat:'其他材料';
-const MAT_CATALOG=(()=>{const L=[],add=(cat,name,brand,unit,specs,alias)=>specs.forEach((s,i)=>L.push({cat,name,brand,unit,spec:s,alias,ord:i}));
+const MAT_CATALOG=(()=>{const L=[],add=(cat,name,brand,unit,specs,alias,proj)=>specs.forEach((s,i)=>L.push({cat,name,brand,unit,spec:s,alias,ord:i,...(proj?{proj}:{})}));
   const PVC=['1/2','3/4','1"','1-1/2','2"','2-1/2','3"','4"','5"','6"','8"'];
   add('PVC管','PVC(A)','南亞','支',PVC,'PVC A管,A管,薄管');
   add('PVC管','PVC(B)','南亞','支',PVC,'PVC B管,B管,厚管,PVC管');
@@ -709,12 +709,14 @@ const MAT_CATALOG=(()=>{const L=[],add=(cat,name,brand,unit,specs,alias)=>specs.
   add('接線盒','接線盒','','個',[''],'出線盒,開關盒,BOX');
   add('吊架','吊架','','組',[''],'吊桿,全牙,角鋼,C型鋼,管束');
   add('配電箱盤','配電箱盤','','面',[''],'配電盤,配電箱,箱體,盤體');
+  // 職務宿舍：虹元企業出廠證明（綜合消防暗箱連體滅火器箱 2.0t）
+  add('消防設備','綜合消防暗箱連體滅火器箱 2.0t','虹元','只',['1280x950x180','1350x1000x220'],'綜合消防暗箱,消防暗箱,連體滅火器箱,消防箱,消防栓箱,滅火器箱','p-nycuh-dorm');
   return L})();
 const matKey=m=>m.cat+'|'+m.name+'|'+(m.spec||'');
-const catalogMissing=pid=>{const have=new Set(S.materials.filter(m=>m.projectId===pid).map(m=>catOf(m)+'|'+m.name+'|'+(m.spec||'')));return MAT_CATALOG.filter(c=>!have.has(matKey(c)))};
+const catalogMissing=pid=>{const have=new Set(S.materials.filter(m=>m.projectId===pid).map(m=>catOf(m)+'|'+m.name+'|'+(m.spec||'')));return MAT_CATALOG.filter(c=>(!c.proj||c.proj===pid)&&!have.has(matKey(c)))};
 async function importCatalog(){const l=catalogMissing(curProj);if(!l.length)return toast('查驗 APP 的材料品項都已建立');
   if(!confirm(`比照查驗 APP，替「${proj(curProj).name}」建立 ${l.length} 個材料品項？\n（已有的同名同規格品項會略過）`))return;
-  for(const c of l)await save('materials',{...c,id:'mat-'+curProj+'-'+uid(),projectId:curProj,plan:0,created:Date.now()});
+  for(const {proj:_p,...c} of l)await save('materials',{...c,id:'mat-'+curProj+'-'+uid(),projectId:curProj,plan:0,created:Date.now()});
   toast(`已建立 ${l.length} 個品項`);render()}
 const arrivedOf=pid=>matsOf(pid).filter(m=>recvOf(m.id)>0);
 /* 材料查驗：每筆進場紀錄預設「未查驗」，管理者／協作者查驗後標示「已查驗」 */
