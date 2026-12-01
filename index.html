@@ -182,6 +182,25 @@ textarea{min-height:72px;resize:vertical}
 .dhrow{display:flex;align-items:center;gap:8px;margin:0 0 10px}
 .dhead{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;border:1.5px solid var(--c);background:color-mix(in srgb,var(--c) 16%,var(--surface));color:var(--c);font-weight:800;font-size:14px}
 .dhead b{background:var(--c);color:#fff;border-radius:999px;padding:0 7px;font-size:12px;line-height:1.6}
+.preview{display:flex;flex-direction:column;align-items:center;gap:0}
+.preview .sheet{background:#fff;color:#000;margin:0 auto 18px;box-shadow:0 1px 6px rgba(0,0,0,.25);width:210mm;max-width:100%;padding:10mm;overflow-x:auto;font-family:"DFKai-SB","BiauKai","標楷體","Microsoft JhengHei",serif;font-size:11pt;line-height:1.35;box-sizing:border-box}
+.csheet .ctop{text-align:center;font-size:12pt}.csheet h3{text-align:center;margin:2mm 0;font-size:15pt}.csheet .cno{text-align:right;margin-bottom:2mm}
+.ctab{width:100%;border-collapse:collapse;table-layout:fixed}.ctab td{border:1px solid #000;padding:3px 5px;vertical-align:middle;font-size:10.5pt}.ctab .k,.ctab .c{text-align:center}.ctab .small{font-size:9.5pt}
+.csign{display:flex;justify-content:space-between;margin-top:3mm;padding:0 3mm}
+.mtitle{font-size:18pt;color:#666;font-family:"Microsoft JhengHei",sans-serif;margin:0 0 2mm}
+.mhdr{border-collapse:collapse;width:100%;table-layout:fixed}.mhdr td{border-top:1px solid #aaa;border-bottom:1px solid #aaa;padding:2px 4px;font-size:10pt;color:#555;font-family:"Microsoft JhengHei",sans-serif;vertical-align:middle}
+.mhdr .k{line-height:1.15}.mhdr .k small{display:block;font-size:7pt;font-weight:700}.mhdr .v.vbig{font-size:12pt}
+.mph{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:5mm}.mph td{border:1px solid #000;padding:3px 6px;font-size:10.5pt;vertical-align:middle}
+.mph .mimg{padding:1mm;height:76mm;text-align:center}.mimg,.dimg{position:relative}
+.phmv{position:absolute;right:4px;top:4px;display:flex;flex-direction:column;gap:4px;z-index:2}.phmv button{width:34px;height:30px;border:0;border-radius:6px;background:rgba(0,0,0,.6);color:#fff;font-size:15px;cursor:pointer}
+.mph .mimg img{width:100%;height:74mm;display:block;margin:0 auto}.noimg{display:grid;place-items:center;height:72mm;font-size:10pt}
+.mph .mk{text-align:center;height:7mm;padding:1px 6px}.mph .mrw{height:8mm;padding:0 6px;font-size:10pt;line-height:1.2}.mph .mr{max-height:7.6mm;overflow:hidden;display:flex;align-items:center;min-height:7.6mm;white-space:nowrap}
+.mph .mdesc{line-height:1.3;height:53mm;font-size:10pt;padding:0}.mph .dls{display:block;max-height:52mm;padding:2px 6px;overflow:hidden}
+.dphoto .dhd{text-align:center;font-size:13pt;margin-bottom:3mm}.dph{width:100%;border-collapse:collapse;table-layout:fixed;break-inside:avoid;margin-top:-1px}
+.dph td{border:1px solid #000;padding:1px 5px;font-size:10pt;vertical-align:middle;line-height:1.25;text-align:center}.dph .dimg{padding:1px;height:76mm}.dph .dimg img{width:100%;height:75mm;display:block}
+.dph .dk,.dph .dv{height:6mm}.dph .ddesc{text-align:left;vertical-align:top;height:40mm}
+@media print{@page{size:A4 portrait;margin:10mm}body{background:#fff!important}body *{visibility:hidden}#ckPrev,#ckPrev *{visibility:visible}#ckPrev{position:absolute;left:0;top:0;width:100%}
+  #ckPrev .phmv{display:none!important}#ckPrev .sheet{box-shadow:none;margin:0;padding:0;width:auto;page-break-after:always;break-after:page}#ckPrev .sheet:last-child{page-break-after:auto;break-after:auto}#ckPrev tr{break-inside:avoid}}
 .ckbase{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
 .prow{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:10px;margin:0 0 10px}.prow.ng{border-color:var(--ng)}
 .prow-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}.prow-h .num{background:#5b8def;color:#fff;border-radius:6px;padding:2px 8px}.prow-h select{width:auto}
@@ -192,7 +211,7 @@ input.bad{border-color:var(--ng)!important;color:var(--ng)}.pwarn{color:var(--ng
 .pextra{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:8px}.pextra label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--ink-2)}@media (max-width:560px){.pextra{grid-template-columns:1fr}}
 .prow .fld{margin-top:8px;font-size:13px;color:var(--ink-2)}.prow .phs{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.prow .ph{position:relative;text-align:center}.prow .ph img{width:96px;height:72px;object-fit:cover;border-radius:6px;cursor:zoom-in;display:block}.prow .ph b{font-size:11px}
 .prow .phdel{position:absolute;top:2px;right:2px;border:0;border-radius:50%;width:22px;height:22px;background:rgba(0,0,0,.6);color:#fff;cursor:pointer}
-.prow .opts{display:flex;gap:6px;flex-wrap:wrap}.prow .opt{border:1px dashed var(--line);border-radius:999px;padding:4px 10px;cursor:pointer;font-size:13px;color:var(--ink)}
+.prow .opts{display:flex;gap:6px;flex-wrap:wrap}.prow.dropon{outline:2px dashed var(--accent);outline-offset:2px}.prow .opt.dropon{background:var(--accent);color:#fff;border-color:var(--accent)}.prow .opt{border:1px dashed var(--line);border-radius:999px;padding:4px 10px;cursor:pointer;font-size:13px;color:var(--ink)}
 .ckgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.ckgrid label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink-2)}
 .ckgrid .pm{display:flex;align-items:center;gap:4px}.ckgrid .pm i{font-style:normal}.ckgrid .pm input{min-width:0}
 .cktag{border-top:1px solid var(--line);padding:8px 0}.cktag .phs{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.cktag .ph{position:relative}.cktag .ph img{width:96px;height:72px;object-fit:cover;border-radius:6px;cursor:zoom-in}
@@ -900,6 +919,7 @@ function render(){
   if(r==='todo')return viewTodo();
   if(r==='matitem')return viewMatItem(a);
   if(r==='chk')return viewCheck(a);
+  if(r==='ckprint')return viewCheckPrint(a);
   if(r==='deliv')return viewDeliv(a);
   return viewHome();
 }
@@ -1561,7 +1581,7 @@ function viewCheck(id){
         <div class="pcol"><span class="muted">實際</span><label>規格${f('val','spec','')}</label><label>外觀${f('val','look','')}</label><label>抽驗數量${t('qty','1','numeric')}</label><label>進場數量（照片用）${t('inQty','')}</label></div></div>
         <div class="pextra"><label>廠牌${t('brand','')}</label></div>
         <div class="row" style="gap:8px;margin-top:6px"><button type="button" class="btn small ${x.res==='pass'?'ok':''}" data-rres2="pass" data-rn="${n}">✅ 合格</button><button type="button" class="btn small ${x.res==='fail'?'ng-solid':''}" data-rres2="fail" data-rn="${n}">❌ 不合格</button></div>`}
-      <div class="fld"><span>此${pipe?'管材':'品項'}照片（依序：${(pipe?CK_TAGS:CK_TAGS_O).join('、')}）</span>
+      <div class="fld"><span>此${pipe?'管材':'品項'}照片（依序：${(pipe?CK_TAGS:CK_TAGS_O).join('、')}；電腦可直接拖曳照片到下方按鈕）</span>
         <div class="phs">${[...x.photos].sort((a,b)=>(pipe?CK_TAGS:CK_TAGS_O).indexOf(a.tag)-(pipe?CK_TAGS:CK_TAGS_O).indexOf(b.tag)).map(p=>`<div class="ph"><img data-ph="${p.id}" data-view="${p.id}" alt="${esc(p.tag)}"><b>${esc(p.tag)}</b><button type="button" class="phdel" data-phd="${p.id}" data-rn="${n}" aria-label="刪除照片">✕</button></div>`).join('')}</div>
         <div class="opts">${(pipe?CK_TAGS:CK_TAGS_O).map(tg=>`<label class="opt">＋${tg}<input type="file" accept="image/*" hidden data-ckph="${tg}" data-rn="${n}"></label>`).join('')}</div></div></div>`}).join('')||'<div class="empty">尚無資料</div>';
   $('#app').innerHTML=`<div id="ckPage" style="display:contents">
@@ -1582,8 +1602,8 @@ function viewCheck(id){
 </div>`;
   hydratePhotos();
   const done=c.status==='done';
-  setBar(`<span class="grow muted" id="ckState">${c._new?'新增中（尚未儲存）':done?'✔ 已完成':c._dirty?'填寫中（尚未儲存）':'已儲存・填寫中'}</span>${c._new?'':'<button class="btn danger" id="ckDel">刪除</button>'}
-    ${c._new?'':done?'<button class="btn" id="ckStatus">↩ 改回填寫中</button>':'<button class="btn" id="ckStatus">✔ 完成</button>'}<button class="btn primary" id="ckSave">儲存</button>${c._new?'':'<button class="btn" id="ckPrint">列印表單</button>'}`);
+  setBar(`<span class="grow muted" id="ckState">${c._new?'新增中（尚未儲存）':c._dirty?'填寫中（尚未儲存）':done?'已儲存':'填寫中'}</span>${c._new?'':'<button class="btn danger" id="ckDel">刪除</button>'}
+    ${!c._new&&done?'<button class="btn" id="ckStatus">↩ 改回填寫中</button>':''}<button class="btn primary" id="ckSave">儲存</button>${c._new?'':'<button class="btn" id="ckPrint">列印表單</button>'}`);
   const box=$('#ckPage'),re=()=>{const y=scrollY;viewCheck(id);scrollTo(0,y)};
   const refreshRow=n=>{const x=c.rows[n];if(!pipe)return;const j=ckJudge(x),rr=rowRes(x);['od','t','len'].forEach(q=>{const s_=box.querySelector(`[data-mk="${q}${n}"]`);if(s_)s_.innerHTML=mk(j[q]);const i=box.querySelector(`[data-rk="val.${q}"][data-rn="${n}"]`);if(i)i.classList.toggle('bad',j[q]===false)});
     box.querySelector(`[data-rres="${n}"]`).innerHTML=rr?`<span class="chip ${rr==='pass'?'ok':'ng'}">${ckResTxt(rr)}</span>`:'';const w=box.querySelector(`[data-pw="${n}"]`);w.hidden=!j.msg.length;w.innerHTML=j.msg.map(m=>'⚠ '+esc(m)).join('<br>');
@@ -1601,6 +1621,14 @@ function viewCheck(id){
       if(k==='color')ckMemSave(x);
       return re()}
     if(el.dataset.ckph){const x=c.rows[+el.dataset.rn],tag=el.dataset.ckph,fs=[...el.files];el.value='';ckAddPhotos(c,x,tag,fs).then(re)}};
+  /* 電腦拖曳照片：拖到「＋外徑」等按鈕就歸該項；拖到管材區塊則依序補上還沒有照片的項目 */
+  const dropTarget=e=>{const o=e.target.closest('.prow');if(!o)return null;const n=+o.dataset.row,lab=e.target.closest('.opt'),tg=lab&&lab.querySelector('[data-ckph]');return {n,o,lab,tag:tg&&tg.dataset.ckph}};
+  box.ondragover=e=>{const t=dropTarget(e);if(!t||![...e.dataTransfer.types].includes('Files'))return;e.preventDefault();box.querySelectorAll('.dropon').forEach(x=>x.classList.remove('dropon'));(t.lab||t.o).classList.add('dropon')};
+  box.ondragleave=e=>{if(!box.contains(e.relatedTarget))box.querySelectorAll('.dropon').forEach(x=>x.classList.remove('dropon'))};
+  box.ondrop=async e=>{const t=dropTarget(e);box.querySelectorAll('.dropon').forEach(x=>x.classList.remove('dropon'));if(!t)return;e.preventDefault();
+    const fs=[...e.dataTransfer.files].filter(f=>/^image\//.test(f.type));if(!fs.length)return toast('請拖曳照片檔');const x=c.rows[t.n],TG=pipe?CK_TAGS:CK_TAGS_O;
+    if(t.tag)await ckAddPhotos(c,x,t.tag,fs);else for(const f of fs){const tag=TG.find(g=>!x.photos.some(p=>p.tag===g))||TG[0];await ckAddPhotos(c,x,tag,[f])}
+    c._dirty=1;toast(`已加入 ${fs.length} 張照片`);re()};
   box.onclick=async e=>{const b=e.target.closest('button');if(!b)return;
     if(b.dataset.ckres!=null){c.result=b.dataset.ckres;return re()}
     if(b.dataset.rres2){const x=c.rows[+b.dataset.rn];x.res=x.res===b.dataset.rres2?'':b.dataset.rres2;return re()}
@@ -1609,14 +1637,14 @@ function viewCheck(id){
     if(b.id==='ckAddRow'){const last=c.rows[c.rows.length-1];if(pipe){const sub=last?last.sub:G.subs.find(k=>CK_STD[k].name===c.matName)||G.subs[0];const r=ckNewRow(sub,'');r.brand=c.brand||r.brand;if(last)r.color=last.color;c.rows.push(r)}else c.rows.push({...ckNewOther(null),brand:c.brand});return re()}
 };
   box.addEventListener('input',()=>{c._dirty=1;const st=$('#ckState');if(st&&!c._new)st.textContent='填寫中（尚未儲存）'});
-  $('#ckSave').onclick=()=>ckSaveNow(c,true);
-  if($('#ckStatus'))$('#ckStatus').onclick=async()=>{c.status=c.status==='done'?'':'done';await ckSaveNow(c,true);re()};
-  if($('#ckPrint'))$('#ckPrint').onclick=async()=>{await ckSaveNow(c,true);const d=$('#ckOutDlg');d.showModal();d.onclick=async e=>{const b=e.target.closest('[data-ckexp]');if(e.target===d||e.target.closest('[data-ckclose]'))d.close();if(!b)return;d.close();ckExport(ckDraft,b.dataset.ckexp)}};
+  $('#ckSave').onclick=async()=>{const was=c.status;c.status='done';await ckSaveNow(c,true);if(was!=='done'&&!c._new)re()};   // 比照查驗 APP：儲存即完成
+  if($('#ckStatus'))$('#ckStatus').onclick=async()=>{c.status='';await ckSaveNow(c,true);re()};
+  if($('#ckPrint'))$('#ckPrint').onclick=async()=>{if(c._dirty){c.status='done';await ckSaveNow(c,true)}go('ckprint/'+c.id)};
   if($('#ckDel'))$('#ckDel').onclick=async()=>{if(!confirm('刪除這筆自檢資料？'))return;await removeDoc('checks',c.id);ckDraft=null;toast('已刪除');go(c._from?'matitem/'+c._from:'mat')};
 }
 async function ckAddPhotos(c,x,tag,files){for(const f of files){try{const at=Date.now(),data=await stampPhoto(f,[fmtTs(at),`${proj(c.projectId).short||''}｜材料自檢｜${c.matName||''} ${x.size?sizeLabel(x.sub,x.size):x.spec||''}｜${tag}`]);const pid='ckp-'+uid();await savePhoto(pid,data);x.photos.push({id:pid,tag,at})}catch(e){toast(e.message||'照片無法讀取')}}}
 async function ckSaveNow(c,stay){const x=JSON.parse(JSON.stringify(c)),from=c._from;delete x._new;delete x._from;delete x._dirty;await save('checks',x);toast('已儲存');
-  ckDraft={...x,_from:from};if(c._new)go('chk/'+x.id);else{delete c._dirty;const st=$('#ckState');if(st)st.textContent=c.status==='done'?'✔ 已完成':'已儲存・填寫中'}}
+  ckDraft={...x,_from:from};if(c._new)go('chk/'+x.id);else{delete c._dirty;const st=$('#ckState');if(st)st.textContent=c.status==='done'?'已儲存':'填寫中'}}
 /* ----- 匯出 Word：填入 tpl/ 範本（比照宿舍材料進場檢查表、照片貼附表） ----- */
 const xesc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 function xParas(xml,key,lines){const re=new RegExp(`<w:p\\b(?:(?!<w:p\\b)[\\s\\S])*?\\{\\{${key}\\}\\}[\\s\\S]*?</w:p>`);const p=xml.match(re);if(!p)return xml;
@@ -1656,6 +1684,65 @@ function ckPhotoDesc(c,x,tag){const cat=ckCat(c);
   if(tag==='厚度')return [pipe,`厚度標準值：${ckTol(s)}mm`,`厚度實測值：${v.t?v.t+'mm':''}`];
   if(tag==='長度')return [pipe,`長度標準值：${s.len||''} M`,`長度實測值：${v.len?v.len+'cm':''}`];
   return [pipe,`廠牌:${x.brand||''}`,...(x.print?[`外觀打印:${x.print}`]:[])]}
+/* ----- 列印表單（比照查驗 APP 預覽：自主檢查表＋施工查驗照片，可調整照片順序後列印／存 PDF） ----- */
+const MED2_HDR={name:'國立陽明交通大學附設醫院第二期興建工程',no:'森10812',con:'崇偉營造工程(股)有限公司',con2:'崇偉科技工程有限公司',permit:'(112)(4)(25)建管建字第00246號'};
+const DORM_PERMIT='(113)(5)(21)建管建字第00174號';
+const rocSlash=d=>{if(!d)return '';const [y,m,dd]=d.split('-');return `${+y-1911}/${m}/${dd}`};
+/* 照片清單：依自訂順序（ord），沒有則依管徑列、再依項目順序 */
+function ckPhotoList(c){const TG=c.grp==='other'?CK_TAGS_O:CK_TAGS,L=[];(c.rows||[]).forEach((x,ri)=>(x.photos||[]).forEach(p=>L.push({x,p,k:ri*100+TG.indexOf(p.tag)+(p.at||0)/1e15})));
+  return L.sort((a,b)=>(a.p.ord??a.k)-(b.p.ord??b.k))}
+const psi=v=>v?`φ${v.includes('/')||/^E/.test(v)?v:v}${/^E|^\d+$/.test(v)&&!v.includes('/')&&v.length>2?'':'"'}`:'';
+/* 二期：照片說明比照查驗 APP pipePhotoText */
+function ckPhotoText2(c,x,tag){const where=c.loc&&c.loc!=='其他'?c.loc:CK_LOC,item=c.use||ckCat(c);
+  if(c.grp==='other'){const s=x.std||{},v=x.val||{};return {item,where,desc:[`廠牌:${x.brand||''}`,`品名:${x.name||''}`,`規格:${s.spec||''} 實測:${v.spec||''}`,`外觀:${s.look||''} 實測:${v.look||''}`,...(x.inQty?[`進場數量:${x.inQty}`]:[])]}}
+  const s=x.std||{},v=x.val||{},od=s.od!==''&&s.od!=null?`${s.od}mm${s.odTol!==''&&s.odTol!=null?'±'+s.odTol+'mm':''}`:'',th=s.t!==''&&s.t!=null?`${s.t}mm${s.tPlus!==''&&s.tPlus!=null?'+'+s.tPlus+'mm':''}${s.tMinus&&+s.tMinus?'−'+s.tMinus+'mm':''}`:'',ln=s.len?`${r2c(s.len*100)}cm`:'',
+    sz=x.sub==='emt'?`${x.size}（${EMT_IN[x.size]||''}）`:x.sub==='hdpe'?`D${x.size}`:`φ${x.size}"`,std=`${CK_STD[x.sub].cns.replace(' ','')} ${CK_STD[x.sub].sub}`,iq=String(x.inQty||'').trim(),mz=(q,u)=>` 實測:${q?q+u:''}`;
+  if(tag==='外徑')return {item,where,desc:[`設計值外徑: ${od}`,`實際量測:${v.od?v.od+'mm':''}`]};
+  if(tag==='厚度')return {item,where,desc:[`設計值厚度: ${th}`,`實際量測:${v.t?v.t+'mm':''}`]};
+  if(tag==='長度')return {item,where,desc:[`設計值長度:${ln}`,`實際量測:${v.len?v.len+'cm':''}`]};
+  if(tag==='外觀打印')return {item,where,desc:['外觀打印:',x.print||'']};
+  return {item,where,desc:[`廠牌:${x.brand||''}`,`管徑:${sz}`,`標準:${std}`,`外徑:${od}${mz(v.od,'mm')}`,`厚度:${th}${mz(v.t,'mm')}`,`長度:${ln}${mz(v.len,'cm')}`,...(iq?[`進場數量:${/^[\d.]+$/.test(iq)?iq+'m':iq}`]:[]),...(x.print?['外觀打印:',x.print]:[])]}}
+function fitPt(lines,w,h,max,min){for(let f=max;f>=min;f-=0.5){const per=Math.max(4,Math.floor(w/(f*0.3528*1.02)));let n=0;for(const l of lines){const len=[...String(l||'')].reduce((a,ch)=>a+(/[\x00-\xff]/.test(ch)?0.55:1),0);n+=Math.max(1,Math.ceil(len/per))}if(n*f*0.3528*1.3<=h)return f}return min}
+function ckSheetHTML(c){const pj=proj(c.projectId),rows=(c.rows||[]).filter(x=>c.grp==='other'?x.name:x.size),[y,mo,d]=String(c.date).split('-'),br=a=>a.map(esc).join('<br>');
+  return `<div class="sheet csheet"><div class="ctop">崇偉營造工程股份有限公司</div><h3>材料/設備自主檢查表</h3><div class="cno">編號：</div>
+    <table class="ctab"><colgroup><col style="width:18%"><col style="width:30%"><col style="width:12%"><col style="width:28%"><col style="width:12%"></colgroup>
+    <tr><td class="k">工程名稱</td><td colspan="4">${esc(pj.name)}</td></tr>
+    <tr><td class="k">材料設備名稱</td><td class="c">${esc(ckCat(c))}</td><td class="k">檢查日期</td><td colspan="2" class="c">${+y-1911} 年 ${mo} 月 ${d} 日</td></tr>
+    <tr><td class="k">廠牌</td><td class="c">${esc(c.brand||'')}</td><td></td><td colspan="2"></td></tr>
+    <tr><td class="k">檢驗項目</td><td class="k">品質管理標準</td><td class="k">檢驗數量</td><td class="k">檢驗值</td><td class="k">檢驗結果</td></tr>
+    ${rows.map(x=>`<tr><td class="c">${esc(ckItemName(c,x))}</td><td>${br(ckStdLines(c,x))}</td><td class="c">${esc(x.qty||'')}</td><td>${br(ckValLines(c,x))}</td><td class="c">${ckResTxt(rowRes(x))}</td></tr>`).join('')}
+    <tr><td class="k">說明</td><td colspan="4" class="small">1.『檢查結果』為檢驗值與品質管理標準之比較，填寫『合格』、『不合格』。<br>2.檢驗不合格則登錄至「材料/設備檢（試）驗管制總表」第　　項進行追蹤改善。</td></tr></table>
+    <div class="csign"><span>工地主任：</span><span>品管人員：</span><span>檢查人員：</span></div></div>`}
+function ckPhotoPagesHTML(c,srcs){const L=ckPhotoList(c);if(!L.length)return '<div class="empty">尚無照片</div>';const pages=[];for(let i=0;i<L.length;i+=3)pages.push(L.slice(i,i+3));
+  const mv=p=>`<div class="phmv"><button type="button" data-cmv="-1" data-pid="${p.id}" aria-label="往上移">▲</button><button type="button" data-cmv="1" data-pid="${p.id}" aria-label="往下移">▼</button><button type="button" data-cfit="${p.id}" title="完整顯示／填滿">${p.fit==='cover'?'⤡':'⤢'}</button></div>`;
+  const im=p=>srcs[p.id]?`<img src="${srcs[p.id]}" alt="" style="object-fit:${p.fit==='cover'?'cover':'contain'}">`:'<div class="noimg">照片未載入</div>';
+  if(c.projectId==='p-nycuh-med2'){const H=MED2_HDR;
+    const hdr=`<div class="mtitle">施工查驗照片</div><table class="mhdr"><colgroup><col style="width:11%"><col style="width:41%"><col style="width:11%"><col style="width:13%"><col style="width:8%"><col style="width:16%"></colgroup>
+      <tr><td class="k">專案名稱<small>Project Name</small></td><td class="v">${esc(H.name)}</td><td class="k">專案編號<small>Project No.</small></td><td class="v vbig">${esc(H.no)}</td><td class="k">日期<small>Date</small></td><td class="v vbig">${rocSlash(c.date)}</td></tr>
+      <tr><td class="k">施工廠商<small>Contractor</small></td><td class="v">${esc(H.con)}<br>${esc(H.con2)}</td><td class="k">建照字號<small>Building Permit No.</small></td><td class="v" colspan="3">${esc(H.permit)}</td></tr></table>`;
+    return pages.map(pg=>`<div class="sheet mphoto">${hdr}<table class="mph"><colgroup><col style="width:59.7%"><col style="width:40.3%"></colgroup>${pg.map(({x,p})=>{const t=ckPhotoText2(c,x,p.tag);return `
+      <tr><td rowspan="4" class="mimg">${mv(p)}${im(p)}</td><td class="mk">照片說明</td></tr>
+      <tr><td class="mrw"><div class="mr">查驗項目:${esc(t.item)}</div></td></tr><tr><td class="mrw"><div class="mr">照片位置:${esc(t.where)}</div></td></tr>
+      <tr><td class="mdesc" style="font-size:${fitPt(t.desc,72,51,10,6)}pt"><div class="dls">${t.desc.map(l=>`<div class="dl">${esc(l)||'&nbsp;'}</div>`).join('')}</div></td></tr>`}).join('')}</table></div>`).join('')}
+  /* 職務宿舍：比照照片貼附表（項目／日期／說明） */
+  return pages.map(pg=>`<div class="sheet dphoto"><div class="dhd">${esc(proj(c.projectId).name)}<br>施工照片</div>${pg.map(({x,p})=>{const ds=ckPhotoDesc(c,x,p.tag);return `<table class="dph"><colgroup><col style="width:66%"><col style="width:34%"></colgroup>
+    <tr><td rowspan="6" class="dimg">${mv(p)}${im(p)}</td><td class="dk">項目</td></tr><tr><td class="dv">${esc(c.use||ckCat(c))}</td></tr><tr><td class="dk">日期</td></tr><tr><td class="dv">${rocDot(c.date)}</td></tr><tr><td class="dk">說明</td></tr>
+    <tr><td class="ddesc">${ds.map(esc).join('<br>')}</td></tr></table>`}).join('')}</div>`).join('')}
+async function viewCheckPrint(id){const c0=S.checks.find(x=>x.id===id);if(!c0)return go('mat');const c=(ckDraft&&ckDraft.id===id)?ckDraft:JSON.parse(JSON.stringify(c0));ckDraft=c;
+  setTop('列印表單',`${ckCat(c)}・${c.date}`,'chk/'+id);
+  const srcs={};$('#app').innerHTML='<div class="empty">載入照片中…</div>';
+  for(const {p} of ckPhotoList(c))srcs[p.id]=await getPhoto(p.id);
+  if(location.hash!=='#ckprint/'+id)return;
+  const draw=()=>{$('#app').innerHTML=`<div class="preview" id="ckPrev">${ckSheetHTML(c)}${ckPhotoPagesHTML(c,srcs)}</div>`;$('#ckPrev').onclick=onPrev};
+  setBar(`<span class="grow muted">照片右上 ▲▼ 可調整順序</span><button class="btn" data-ckexp="check">📄 檢查表 Word</button><button class="btn" data-ckexp="photo">🖼 照片 Word</button><button class="btn primary" id="ckDoPrint">🖨 列印／存 PDF</button>`);
+  $('#ckDoPrint').onclick=()=>window.print();
+  document.querySelectorAll('#savebar [data-ckexp]').forEach(b=>b.onclick=()=>ckExport(c,b.dataset.ckexp));
+  async function onPrev(e){const m=e.target.closest('[data-cmv]'),f=e.target.closest('[data-cfit]');if(!m&&!f)return;
+    if(f){const p=ckPhotoList(c).find(q=>q.p.id===f.dataset.cfit).p;p.fit=p.fit==='cover'?'':'cover'}
+    else{const L=ckPhotoList(c),i=L.findIndex(q=>q.p.id===m.dataset.pid),j=i+(+m.dataset.cmv);if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];L.forEach((q,k)=>q.p.ord=k)}
+    const y=scrollY;draw();scrollTo(0,y);const x=JSON.parse(JSON.stringify(c));delete x._new;delete x._from;delete x._dirty;await save('checks',x)}
+  draw()}
+
 function viewMatItem(id){
   const m=S.materials.find(x=>x.id===id);if(!m)return go('mat');
   const rows=S.deliveries.flatMap(d=>(d.lines||[]).filter(l=>l.matId===id).map(l=>({d,l}))).sort((a,b)=>b.d.at-a.d.at),r=recvOf(id);
