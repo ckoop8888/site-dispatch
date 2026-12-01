@@ -846,9 +846,9 @@ const MAT_CATALOG=(()=>{const L=[],add=(cat,name,brand,unit,specs,alias,proj,sys
    F('緩降機','具',[''],'緩降器');
    F('遠端話機裝置','個',[''],'遠端話機,消防電話');
    F('自走式避難梯','座',[''],'避難梯')}
-  // PVC 排水彎頭另件（南亞，依出貨單：自來水灰W／污水桔色／排水灰0／排水VP／PE浸塞口）
+  // PVC 排水彎頭另件（南亞，依出貨單：自來水灰W／污水桔色／排水灰O／排水VP／PE浸塞口）
   {const P=(g,name,specs,alias)=>{add('PVC另件',name,'南亞','個',specs,alias,'','給排水');for(const x of L)if(x.cat==='PVC另件'&&x.name===name)x.grp=g};
-   const W='自來水（灰W）',O='污水（桔色）',Z='排水 0（灰）',V='排水 VP（灰）',E='PE浸塞口';
+   const W='自來水（灰W）',O='污水（桔色）',Z='排水 O（灰）',V='排水 VP（灰）',E='PE浸塞口';
    P(W,'自來水 S',['1"（25mm）','1-1/2" X 1"（25mm）','2" X 1"（25mm）'],'灰W自來水S,自來水S');
    P(W,'自來水 L',['1"（25mm）'],'灰W自來水L');
    P(W,'自來水 45°L',['1"（25mm）'],'灰W自來水45°L');
@@ -859,11 +859,11 @@ const MAT_CATALOG=(()=>{const L=[],add=(cat,name,brand,unit,specs,alias,proj,sys
    P(O,'污水 45°（單放口）',['2"'],'桔色污水45°');
    P(O,'污水 清潔口（CO）',['2"','3"'],'桔色CO污水清潔口,清潔口');
    P(O,'污水 存水P（內大牙）',['2"'],'桔色存水P,存水P,存水彎');
-   P(Z,'0 斜Y',['1-1/2"','2"','3" X 2"','4" X 2"'],'灰0斜Y');
-   P(Z,'0 45°L',['1-1/2"','2"'],'灰0 45°L');
-   P(Z,'0 45°L（單放口）',['1-1/2"','2"'],'灰0 45°L單放口');
-   P(Z,'0 T',['1-1/2"'],'灰0T');
-   P(Z,'0 S',['1-1/2"'],'灰0S');
+   P(Z,'O 斜Y',['1-1/2"','2"','3" X 2"','4" X 2"'],'灰O斜Y,灰0斜Y');
+   P(Z,'O 45°L',['1-1/2"','2"'],'灰O 45°L,灰0 45°L');
+   P(Z,'O 45°L（單放口）',['1-1/2"','2"'],'灰O 45°L單放口,灰0 45°L單放口');
+   P(Z,'O T',['1-1/2"'],'灰OT,灰0T');
+   P(Z,'O S',['1-1/2"'],'灰OS,灰0S');
    P(Z,'OP 塞口=管帽',['1-1/2"'],'灰OP塞口,管帽');
    P(V,'排水VP S',['2"','4"','4" X 2"'],'灰排水VP S');
    P(V,'排水VP T',['2"'],'灰排水VP T');
@@ -885,10 +885,10 @@ const GRP_META={'火警':{c:'#e5534b',ic:gsv('<path d="M12 22c4 0 7-2.7 7-6.8 0-
   '排煙':{c:'#a371f7',ic:gsv('<circle cx="12" cy="12" r="1.8"/><path d="M12 10.2C11 6 12.5 2.5 15.5 3c2 .4 2.3 2.8.8 4.3-1.2 1.2-2.6 2-4.3 2.9zM13.8 12c4.2-1 7.7.5 7.2 3.5-.4 2-2.8 2.3-4.3.8-1.2-1.2-2-2.6-2.9-4.3zM12 13.8c1 4.2-.5 7.7-3.5 7.2-2-.4-2.3-2.8-.8-4.3 1.2-1.2 2.6-2 4.3-2.9zM10.2 12C6 13 2.5 11.5 3 8.5c.4-2 2.8-2.3 4.3-.8 1.2 1.2 2 2.6 2.9 4.3z"/>')}
   ,'自來水（灰W）':{c:'#8b949e',ic:gsv('<path d="M12 2.5S5.5 10 5.5 14.5a6.5 6.5 0 0 0 13 0C18.5 10 12 2.5 12 2.5z"/>')},
   '污水（桔色）':{c:'#f0883e',ic:gsv('<path d="M4 4h6v6h10v6H10a6 6 0 0 1-6-6z"/>')},
-  '排水 0（灰）':{c:'#9aa7b2',ic:gsv('<path d="M4 4h6v6h10v6H10a6 6 0 0 1-6-6z"/>')},
+  '排水 O（灰）':{c:'#9aa7b2',ic:gsv('<path d="M4 4h6v6h10v6H10a6 6 0 0 1-6-6z"/>')},
   '排水 VP（灰）':{c:'#6e7d8a',ic:gsv('<path d="M3 9h18v6H3zM10 3h4v6h-4z"/>')},
   'PE浸塞口':{c:'#58a6ff',ic:gsv('<rect x="6" y="5" width="12" height="14" rx="3"/>')}};
-const GRP_ORDER=['火警','廣播避難','撒水','排煙','自來水（灰W）','污水（桔色）','排水 0（灰）','排水 VP（灰）','PE浸塞口'],grpSort=a=>a.sort((x,y)=>GRP_ORDER.indexOf(x)-GRP_ORDER.indexOf(y));
+const GRP_ORDER=['火警','廣播避難','撒水','排煙','自來水（灰W）','污水（桔色）','排水 O（灰）','排水 VP（灰）','PE浸塞口'],grpSort=a=>a.sort((x,y)=>GRP_ORDER.indexOf(x)-GRP_ORDER.indexOf(y));
 const matKey=m=>m.cat+'|'+m.name+'|'+(m.spec||'');
 const catalogMissing=pid=>{const have=new Set(S.materials.filter(m=>m.projectId===pid).map(m=>catOf(m)+'|'+m.name+'|'+(m.spec||'')));return MAT_CATALOG.filter(c=>(!c.proj||c.proj===pid)&&!have.has(matKey(c)))};
 async function importCatalog(){const l=catalogMissing(curProj);if(!l.length)return toast('查驗 APP 的材料品項都已建立');
