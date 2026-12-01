@@ -712,6 +712,9 @@ const lastRep=tid=>reportsOf(tid)[0];
 const progOf=tid=>{const r=lastRep(tid);return r?r.progress:0};
 /* 材料類別與預設品項：比照「現場施工查驗」APP 的材料查驗（管材種類、廠牌、規格清單相同） */
 const MAT_CATS=['PVC管','鍍鋅鋼管','虹吸排水HDPE管','電線','風管','接線盒','吊架','配電箱盤','消防設備','其他材料'];
+/* 類別依系統顯示：虹吸排水 HDPE 管只在「給排水」出現 */
+const CAT_ONLY={'虹吸排水HDPE管':'給排水'};
+const catsFor=sys=>MAT_CATS.filter(c=>!CAT_ONLY[c]||CAT_ONLY[c]===sys);
 const catOf=m=>MAT_CATS.includes(m.cat)?m.cat:'其他材料';
 /* 材料所屬系統：有手動指定就用指定的，否則依類別推定 */
 /* 電線廠牌統一為華新麗華（含先前已建立的品項） */
@@ -723,8 +726,8 @@ const ruleBrand=(sys,cat)=>cat==='PVC管'&&/電氣|弱電/.test(sys||'')?'南亞
 const matBrand=m=>FIXED_BRAND[catOf(m)]||m.brand||'';
 const CAT_SYS={'電線':'電氣','接線盒':'電氣','配電箱盤':'電氣','風管':'空調','虹吸排水HDPE管':'給排水','消防設備':'消防'};
 const autoSys=(name,cat)=>{const n=String(name||'').normalize('NFKC').toUpperCase().replace(/\s+/g,'');
-  if(/PVC\(E\)|^E管|E管$/.test(n))return '電氣';
-  if(/PVC\([AB]\)|^[AB]管|[AB]管$|不鏽鋼|不銹鋼|不锈钢|SUS/.test(n))return '給排水';
+  if(/PVC\(?E\)?(?![A-Z])|(?<![A-Z])E管/.test(n))return '電氣';   // 不含 HDPE管
+  if(/PVC\(?[AB]\)?(?![A-Z])|(?<![A-Z])[AB]管|不鏽鋼|不銹鋼|不锈钢|SUS/.test(n))return '給排水';
   if(/6445|SGP/.test(n))return '空調';     // 鍍鋅鋼管 CNS 6445：空調
   if(/4626|STPG|SCH40/.test(n))return '消防';  // 鍍鋅鋼管 CNS 4626：消防
   return CAT_SYS[cat]||''};
@@ -1420,9 +1423,12 @@ function openMat(m){editMat=m;const f=$('#matForm');$('#matDlgT').textContent=m?
   const drawMSys=()=>{const opt=v=>{const [g,g2]=v.split('＋');return {v,t:v||'未指定',c:v?(SYS_C[g]||OTHER_TILE):'#7b8a95',ic:v?(SYS_IC[g]||MORE_IC):ALL_IC,...(g2?{c2:SYS_C[g2]||OTHER_TILE,ic2:SYS_IC[g2]||MORE_IC}:{}),n:''}};
     $('#mSysBox').innerHTML=csel('mSys',f.sys.value,[...f.sys.options].map(o=>opt(o.value)),v=>{f.sys.value=v;f.sys.onchange();drawMSys()})};
   $('#brandSel').onchange=e=>{const v=e.target.value;delete f.brand.dataset.auto;if(v===BRAND_OTHER){if((BRANDS[f.cat.value]||[]).includes(f.brand.value))f.brand.value='';f.brand.hidden=false;f.brand.focus()}else{f.brand.value=v;f.brand.hidden=true}};
-  f.cat.onchange=()=>{au();lists();fill()};f.name.oninput=()=>{au();lists();fill()};lists();f.sys.onchange=()=>{f.sys.dataset.touched='1';fill()};f.brand.oninput=()=>{delete f.brand.dataset.auto};delete f.brand.dataset.auto;delete f.sys.dataset.touched;
+  // 系統改變時重排類別選單；目前類別若不適用就改回「其他材料」（編輯舊品項時保留原類別）
+  const drawCats=keepOld=>{const cur=f.cat.value,l=catsFor(f.sys.value);if(keepOld&&cur&&!l.includes(cur))l.splice(l.length-1,0,cur);
+    f.cat.innerHTML=l.map(c=>`<option>${c}</option>`).join('');f.cat.value=l.includes(cur)?cur:'其他材料'};
+  f.cat.onchange=()=>{au();lists();fill()};f.name.oninput=()=>{au();lists();fill()};lists();f.sys.onchange=()=>{f.sys.dataset.touched='1';drawCats();fill()};f.brand.oninput=()=>{delete f.brand.dataset.auto};delete f.brand.dataset.auto;delete f.sys.dataset.touched;
   f.qty.value='';$('#matMore').innerHTML='';$('#matMoreBox').hidden=!!m;$('#matQtyL').textContent=m?'再進場數量（加到已進場）':'進場數量';for(const k of ['name','spec','unit','alias','brand'])f[k].value=m?(m[k]??''):'';f.cat.value=m?catOf(m):'其他材料';
-  $('#matDel').hidden=!m||S.deliveries.some(d=>(d.lines||[]).some(l=>l.matId===m.id));{const fb=FIXED_BRAND[f.cat.value];if(fb){f.brand.value=fb;f.brand.dataset.auto='1'}f.brand.readOnly=!!fb;lists();syncBrand();drawMSys()}$('#matDlg').showModal()}
+  $('#matDel').hidden=!m||S.deliveries.some(d=>(d.lines||[]).some(l=>l.matId===m.id));{const fb=FIXED_BRAND[f.cat.value];if(fb){f.brand.value=fb;f.brand.dataset.auto='1'}f.brand.readOnly=!!fb;drawCats(!!m);lists();syncBrand();drawMSys()}$('#matDlg').showModal()}
 $('#matAddRow').onclick=()=>{const f=$('#matForm'),rows=[...$('#matMore').children],last=rows[rows.length-1];
   const pv=last?{n:last.querySelector('.mn').value,u:last.querySelector('.mu').value}:{n:f.name.value,u:f.unit.value};   // 預設沿用上一列品名、單位（常見：同管材不同管徑）
   const d=document.createElement('div');d.className='mrow';
