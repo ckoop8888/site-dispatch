@@ -179,6 +179,8 @@ textarea{min-height:72px;resize:vertical}
 .stile:hover{border-color:var(--c)}
 .stile.on{background:color-mix(in srgb,var(--c) 18%,var(--surface));border-color:var(--c);box-shadow:0 0 0 1px var(--c) inset}
 .stiles.dim .stile:not(.on){opacity:.55}
+.mstiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.mstiles .stile{min-height:0;padding:8px 10px;gap:2px;flex-direction:row;flex-wrap:wrap;align-items:center;column-gap:8px}
+.mstiles .stile .ic{width:26px;height:26px}.mstiles .stile .ic svg{width:16px;height:16px}.mstiles .stile b{font-size:15px}.mstiles .stile small{flex-basis:100%;font-size:11px}
 .csel{position:relative}
 .csel .cbtn{width:100%;min-height:44px;border:1px solid var(--line);border-left:4px solid var(--c);background:var(--surface);border-radius:8px;padding:6px 34px 6px 8px;display:flex;align-items:center;gap:8px;cursor:pointer;position:relative;text-align:left}
 .csel .cbtn::after{content:"";position:absolute;right:13px;top:50%;width:8px;height:8px;border-right:2px solid var(--ink-2);border-bottom:2px solid var(--ink-2);transform:translateY(-70%) rotate(45deg)}
@@ -1391,7 +1393,7 @@ async function exportMatXlsx(){const b=$('#expMat');b.disabled=true;const t0=b.i
 let matSysSel=LS.get('matSysSel')||'';
 /* 已進場材料依系統分組（複選系統的品項會出現在各系統；沒指定系統歸「未指定」） */
 function matSysGroups(list){const by={};for(const m of list){const ss=String(matSys(m)||'').split('＋').filter(Boolean);for(const k of ss.length?ss:['未指定'])(by[k]=by[k]||[]).push(m)}
-  return [...SYSTEMS,'其他','未指定'].filter(k=>by[k]).map(k=>({k,l:by[k],c:k==='未指定'?'#7b8a95':SYS_C[k]||OTHER_TILE,ic:k==='未指定'?ALL_IC:SYS_IC[k]||MORE_IC,un:by[k].filter(m=>uninspQty(m.id)>0).length}))}
+  return ['電氣','消防','空調','弱電','給排水','其他','未指定'].filter(k=>by[k]||['電氣','消防','空調','弱電','給排水'].includes(k)).map(k=>({k,l:by[k]||[],c:k==='未指定'?'#7b8a95':SYS_C[k]||OTHER_TILE,ic:k==='未指定'?ALL_IC:SYS_IC[k]||MORE_IC,un:(by[k]||[]).filter(m=>uninspQty(m.id)>0).length}))}
 /* 進場紀錄所含系統 */
 const delivSys=d=>[...new Set((d.lines||[]).flatMap(l=>{const m=S.materials.find(x=>x.id===l.matId);return m?String(matSys(m)||'').split('＋').filter(Boolean):[]}))];
 function viewMat(){
@@ -1402,8 +1404,8 @@ function viewMat(){
     ${projSwitch()}
     <section><p class="label">已進場材料（${arrived.length}）${matSysSel?`<button class="btn small" data-matsys="${esc(matSysSel)}" style="margin-left:8px">收合</button>`:''}</p>
     ${arrived.length?(()=>{const gs=matSysGroups(arrived),cur=gs.find(g=>g.k===matSysSel);   // 依系統分按鈕，點進去才顯示該系統的進場材料
-      return `<div class="stiles ${cur?'dim':''}">${gs.map(g=>`<button class="stile ${g.k===matSysSel?'on':''}" data-matsys="${esc(g.k)}" style="--c:${g.c}"><span class="ic"><svg viewBox="0 0 24 24">${g.ic}</svg></span><b>${esc(g.k)}</b><small>${g.l.length} 項${g.un?` · 未查驗 ${g.un}`:''}</small></button>`).join('')}</div>
-        ${cur?`<div class="panel" style="padding:4px 10px;margin-top:10px;border-top:3px solid ${cur.c}"><table class="mtab"><thead><tr><th>${esc(cur.k)} · 品名／規格</th><th style="text-align:right">已進場</th></tr></thead><tbody>${cur.l.map(matRow).join('')}</tbody></table></div>`:''}`})()
+      return `<div class="stiles mstiles ${cur?'dim':''}">${gs.map(g=>`<button class="stile ${g.k===matSysSel?'on':''}" data-matsys="${esc(g.k)}" style="--c:${g.c}"><span class="ic"><svg viewBox="0 0 24 24">${g.ic}</svg></span><b>${esc(g.k)}</b><small>${g.l.length} 項${g.un?` · 未查驗 ${g.un}`:''}</small></button>`).join('')}</div>
+        ${cur&&!cur.l.length?`<div class="empty" style="margin-top:10px">${esc(cur.k)}目前還沒有進場材料</div>`:''}${cur&&cur.l.length?`<div class="panel" style="padding:4px 10px;margin-top:10px;border-top:3px solid ${cur.c}"><table class="mtab"><thead><tr><th>${esc(cur.k)} · 品名／規格</th><th style="text-align:right">已進場</th></tr></thead><tbody>${cur.l.map(matRow).join('')}</tbody></table></div>`:''}`})()
       :`<div class="empty">目前還沒有材料進場。<br>拍出貨單登錄後，進場的品項和數量會顯示在這裡。</div>`}</section>
     <section><p class="label">進場紀錄 · 未查驗（${dl.filter(d=>!d.inspected).length}）</p><div class="list">${dl.filter(d=>!d.inspected).map(delivCard).join('')||`<div class="empty">${dl.length?'全部已查驗':'尚無進場紀錄'}</div>`}</div></section>
     ${dl.some(d=>d.inspected)?`<section><p class="label">進場紀錄 · 已查驗（${dl.filter(d=>d.inspected).length}）</p><div class="list">${dl.filter(d=>d.inspected).slice(0,30).map(delivCard).join('')}</div></section>`:''}`;
