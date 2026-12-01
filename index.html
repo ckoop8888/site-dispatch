@@ -786,20 +786,20 @@ const reportsOf=tid=>S.reports.filter(r=>r.taskId===tid).sort((a,b)=>b.at-a.at);
 const lastRep=tid=>reportsOf(tid)[0];
 const progOf=tid=>{const r=lastRep(tid);return r?r.progress:0};
 /* 材料類別與預設品項：比照「現場施工查驗」APP 的材料查驗（管材種類、廠牌、規格清單相同） */
-const MAT_CATS=['PVC管','EMT管','鍍鋅鋼管','虹吸排水HDPE管','電線','風管','接線盒','吊架','配電箱盤','消防設備','其他材料'];
+const MAT_CATS=['PVC管','PVC另件','EMT管','鍍鋅鋼管','虹吸排水HDPE管','電線','風管','接線盒','吊架','配電箱盤','消防設備','其他材料'];
 /* 類別依系統顯示：虹吸排水 HDPE 管只在「給排水」出現 */
-const CAT_ONLY={'虹吸排水HDPE管':'給排水'};
+const CAT_ONLY={'虹吸排水HDPE管':'給排水','PVC另件':'給排水'};
 const catsFor=sys=>MAT_CATS.filter(c=>!CAT_ONLY[c]||String(sys||'').split('＋').includes(CAT_ONLY[c]));
 const catOf=m=>MAT_CATS.includes(m.cat)?m.cat:'其他材料';
 /* 材料所屬系統：有手動指定就用指定的，否則依類別推定 */
 /* 電線廠牌統一為華新麗華（含先前已建立的品項） */
 const FIXED_BRAND={'電線':'華新麗華'};
 /* 廠牌下拉選項（依類別），另有「其他（自行輸入）」 */
-const BRANDS={'PVC管':['南亞'],'EMT管':['鑫陽'],'鍍鋅鋼管':['高興昌'],'虹吸排水HDPE管':['VALSIR'],'電線':['華新麗華'],'風管':['創映'],'消防設備':['華鳳']},BRAND_OTHER='__other';
+const BRANDS={'PVC管':['南亞'],'PVC另件':['南亞'],'EMT管':['鑫陽'],'鍍鋅鋼管':['高興昌'],'虹吸排水HDPE管':['VALSIR'],'電線':['華新麗華'],'風管':['創映'],'消防設備':['華鳳']},BRAND_OTHER='__other';
 /* 電氣／弱電用的 PVC 管：廠牌預設南亞（可改） */
 const ruleBrand=(sys,cat)=>cat==='PVC管'&&/電氣|弱電/.test(sys||'')?'南亞':'';
 const matBrand=m=>FIXED_BRAND[catOf(m)]||m.brand||'';
-const CAT_SYS={'EMT管':'電氣','電線':'電氣','接線盒':'電氣','配電箱盤':'電氣','風管':'空調','虹吸排水HDPE管':'給排水','消防設備':'消防'};
+const CAT_SYS={'PVC另件':'給排水','EMT管':'電氣','電線':'電氣','接線盒':'電氣','配電箱盤':'電氣','風管':'空調','虹吸排水HDPE管':'給排水','消防設備':'消防'};
 const autoSys=(name,cat)=>{const n=String(name||'').normalize('NFKC').toUpperCase().replace(/\s+/g,'');
   if(/PVC\(?E\)?(?![A-Z])|(?<![A-Z])E管/.test(n))return '電氣';   // 不含 HDPE管
   if(/PVC\(?[AB]\)?(?![A-Z])|(?<![A-Z])[AB]管|不鏽鋼|不銹鋼|不锈钢|SUS/.test(n))return '給排水';
@@ -846,6 +846,31 @@ const MAT_CATALOG=(()=>{const L=[],add=(cat,name,brand,unit,specs,alias,proj,sys
    F('緩降機','具',[''],'緩降器');
    F('遠端話機裝置','個',[''],'遠端話機,消防電話');
    F('自走式避難梯','座',[''],'避難梯')}
+  // PVC 排水彎頭另件（南亞，依出貨單：自來水灰W／污水桔色／排水灰0／排水VP／PE浸塞口）
+  {const P=(g,name,specs,alias)=>{add('PVC另件',name,'南亞','個',specs,alias,'','給排水');for(const x of L)if(x.cat==='PVC另件'&&x.name===name)x.grp=g};
+   const W='自來水（灰W）',O='污水（桔色）',Z='排水 0（灰）',V='排水 VP（灰）',E='PE浸塞口';
+   P(W,'自來水 S',['1"（25mm）','1-1/2" X 1"（25mm）','2" X 1"（25mm）'],'灰W自來水S,自來水S');
+   P(W,'自來水 L',['1"（25mm）'],'灰W自來水L');
+   P(W,'自來水 45°L',['1"（25mm）'],'灰W自來水45°L');
+   P(W,'自來水 塞口=管帽',['1"（25mm）'],'灰W自來水塞口,管帽');
+   P(O,'污水 S',['2"','3"','4"'],'桔色污水S');
+   P(O,'污水 OT',['3" X 2"','4" X 2"'],'桔色污水OT');
+   P(O,'污水 斜Y',['4"'],'桔色污水斜Y');
+   P(O,'污水 45°（單放口）',['2"'],'桔色污水45°');
+   P(O,'污水 清潔口（CO）',['2"','3"'],'桔色CO污水清潔口,清潔口');
+   P(O,'污水 存水P（內大牙）',['2"'],'桔色存水P,存水P,存水彎');
+   P(Z,'0 斜Y',['1-1/2"','2"','3" X 2"','4" X 2"'],'灰0斜Y');
+   P(Z,'0 45°L',['1-1/2"','2"'],'灰0 45°L');
+   P(Z,'0 45°L（單放口）',['1-1/2"','2"'],'灰0 45°L單放口');
+   P(Z,'0 T',['1-1/2"'],'灰0T');
+   P(Z,'0 S',['1-1/2"'],'灰0S');
+   P(Z,'OP 塞口=管帽',['1-1/2"'],'灰OP塞口,管帽');
+   P(V,'排水VP S',['2"','4"','4" X 2"'],'灰排水VP S');
+   P(V,'排水VP T',['2"'],'灰排水VP T');
+   P(V,'排水VP 90°L',['2"'],'灰排水VP 90°L');
+   P(V,'排水VP 90°L（單放口）',['2"'],'灰排水VP 90°L單放口');
+   P(V,'排水VP 45°L',['2"'],'灰排水VP 45°L');
+   P(E,'PE浸塞口',['1-1/2"','2"','4"'],'PE塞口,浸塞口')}
   // 消防設備分類（比照查驗 APP：先選分類再選品名）
   const GRP={'火警':['火警綜合盤','偵煙式定址探測器','差動式定址探測器','定溫式定址探測器','偵煙式局限型探測器','遠端話機裝置'],
     '廣播避難':['廣播喇叭','音量控制器','出口標示燈','避難方向指示燈','緊急照明燈','樓層標示燈','避難器具標示牌','避難器具標示燈','救助袋','緩降機','自走式避難梯'],
@@ -857,8 +882,13 @@ const gsv=d=>`<svg class="gsv" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>
 const GRP_META={'火警':{c:'#e5534b',ic:gsv('<path d="M12 22c4 0 7-2.7 7-6.8 0-3.8-2.7-6.2-4.4-8.7-.4 2.1-1.5 3.3-2.6 3.8C12.4 7 11 4.3 8.5 2 8.8 6 5 8.6 5 13.9 5 18.6 8 22 12 22z"/>')},
   '廣播避難':{c:'#3fb950',ic:gsv('<path d="M3 10v4h4l6 4V6L7 10H3z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>')},
   '撒水':{c:'#4493f8',ic:gsv('<path d="M12 2.5S5.5 10 5.5 14.5a6.5 6.5 0 0 0 13 0C18.5 10 12 2.5 12 2.5z"/>')},
-  '排煙':{c:'#a371f7',ic:gsv('<circle cx="12" cy="12" r="1.8"/><path d="M12 10.2C11 6 12.5 2.5 15.5 3c2 .4 2.3 2.8.8 4.3-1.2 1.2-2.6 2-4.3 2.9zM13.8 12c4.2-1 7.7.5 7.2 3.5-.4 2-2.8 2.3-4.3.8-1.2-1.2-2-2.6-2.9-4.3zM12 13.8c1 4.2-.5 7.7-3.5 7.2-2-.4-2.3-2.8-.8-4.3 1.2-1.2 2.6-2 4.3-2.9zM10.2 12C6 13 2.5 11.5 3 8.5c.4-2 2.8-2.3 4.3-.8 1.2 1.2 2 2.6 2.9 4.3z"/>')}};
-const GRP_ORDER=['火警','廣播避難','撒水','排煙'],grpSort=a=>a.sort((x,y)=>GRP_ORDER.indexOf(x)-GRP_ORDER.indexOf(y));
+  '排煙':{c:'#a371f7',ic:gsv('<circle cx="12" cy="12" r="1.8"/><path d="M12 10.2C11 6 12.5 2.5 15.5 3c2 .4 2.3 2.8.8 4.3-1.2 1.2-2.6 2-4.3 2.9zM13.8 12c4.2-1 7.7.5 7.2 3.5-.4 2-2.8 2.3-4.3.8-1.2-1.2-2-2.6-2.9-4.3zM12 13.8c1 4.2-.5 7.7-3.5 7.2-2-.4-2.3-2.8-.8-4.3 1.2-1.2 2.6-2 4.3-2.9zM10.2 12C6 13 2.5 11.5 3 8.5c.4-2 2.8-2.3 4.3-.8 1.2 1.2 2 2.6 2.9 4.3z"/>')}
+  ,'自來水（灰W）':{c:'#8b949e',ic:gsv('<path d="M12 2.5S5.5 10 5.5 14.5a6.5 6.5 0 0 0 13 0C18.5 10 12 2.5 12 2.5z"/>')},
+  '污水（桔色）':{c:'#f0883e',ic:gsv('<path d="M4 4h6v6h10v6H10a6 6 0 0 1-6-6z"/>')},
+  '排水 0（灰）':{c:'#9aa7b2',ic:gsv('<path d="M4 4h6v6h10v6H10a6 6 0 0 1-6-6z"/>')},
+  '排水 VP（灰）':{c:'#6e7d8a',ic:gsv('<path d="M3 9h18v6H3zM10 3h4v6h-4z"/>')},
+  'PE浸塞口':{c:'#58a6ff',ic:gsv('<rect x="6" y="5" width="12" height="14" rx="3"/>')}};
+const GRP_ORDER=['火警','廣播避難','撒水','排煙','自來水（灰W）','污水（桔色）','排水 0（灰）','排水 VP（灰）','PE浸塞口'],grpSort=a=>a.sort((x,y)=>GRP_ORDER.indexOf(x)-GRP_ORDER.indexOf(y));
 const matKey=m=>m.cat+'|'+m.name+'|'+(m.spec||'');
 const catalogMissing=pid=>{const have=new Set(S.materials.filter(m=>m.projectId===pid).map(m=>catOf(m)+'|'+m.name+'|'+(m.spec||'')));return MAT_CATALOG.filter(c=>(!c.proj||c.proj===pid)&&!have.has(matKey(c)))};
 async function importCatalog(){const l=catalogMissing(curProj);if(!l.length)return toast('查驗 APP 的材料品項都已建立');
@@ -1912,7 +1942,7 @@ let editMat=null;
 function openMat(m){editMat=m;const f=$('#matForm');$('#matDlgT').textContent=m?'編輯材料品項':'新增材料品項';
   f.cat.innerHTML=MAT_CATS.map(c=>`<option>${c}</option>`).join('');
   f.sys.value=m?matSys(m):'';delete $('#mSysBox').dataset.open;
-  const au=()=>{if(f.sys.dataset.touched)return;const v=autoSys(f.name.value,f.cat.value);if(v)f.sys.value=v};const CAT_BRAND={'電線':'華新麗華','消防設備':'華鳳','EMT管':'鑫陽'};
+  const au=()=>{if(f.sys.dataset.touched)return;const v=autoSys(f.name.value,f.cat.value);if(v)f.sys.value=v};const CAT_BRAND={'電線':'華新麗華','消防設備':'華鳳','EMT管':'鑫陽','PVC另件':'南亞'};
   const lists=()=>{const c=f.cat.value,l=MAT_CATALOG.filter(x=>x.cat===c&&(!x.proj||x.proj===curProj));
     $('#matNameList').innerHTML=[...new Set(l.map(x=>x.name))].map(n=>`<option value="${esc(n)}">`).join('');
     $('#matSpecAll').innerHTML=[...new Set(l.map(x=>x.spec).filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join('');const sp=l.filter(x=>x.name===f.name.value.trim()&&x.spec);$('#matSpecList').innerHTML=sp.map(x=>`<option value="${esc(x.spec)}">`).join('');drawPick();[...$('#matMore').children].forEach(drawRow)};
