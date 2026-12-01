@@ -191,6 +191,8 @@ textarea{min-height:72px;resize:vertical}
 .csel .clist button:hover{background:var(--surface-2)}
 .csel .clist button.on{background:color-mix(in srgb,var(--accent) 14%,var(--surface))}
 .csel .clist button.on .ct{font-weight:700}
+.msel .cbtn{flex-wrap:wrap}.msel .ck{margin-left:auto;color:var(--ok);font-weight:800;width:18px;text-align:center}
+.msel .msacts{display:flex;gap:6px;border-top:1px solid var(--line);margin-top:4px;padding-top:6px}.msel .msacts button{flex:1;justify-content:center;border:1px solid var(--line)}.msel .msacts .ok{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
 .fchips button i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:6px;vertical-align:middle}
 .fchips{display:flex;gap:6px;flex-wrap:wrap}
 .fchips button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 14px;cursor:pointer;font-size:14px}
@@ -358,7 +360,7 @@ dialog::backdrop{background:rgba(10,20,28,.55)}
 <dialog id="matDlg"><form class="dlg" method="dialog" id="matForm">
   <h2 id="matDlgT">新增材料品項</h2>
   <div class="fields">
-    <div class="field"><span>系統</span><select name="sys" hidden></select><div id="mSysBox"></div></div>
+    <div class="field"><span>系統（可複選）</span><input type="hidden" name="sys"><div id="mSysBox"></div></div>
     <label class="field"><span>類別</span><select name="cat"></select></label>
   </div>
   <div class="fields">
@@ -732,7 +734,7 @@ const progOf=tid=>{const r=lastRep(tid);return r?r.progress:0};
 const MAT_CATS=['PVC管','EMT管','鍍鋅鋼管','虹吸排水HDPE管','電線','風管','接線盒','吊架','配電箱盤','消防設備','其他材料'];
 /* 類別依系統顯示：虹吸排水 HDPE 管只在「給排水」出現 */
 const CAT_ONLY={'虹吸排水HDPE管':'給排水'};
-const catsFor=sys=>MAT_CATS.filter(c=>!CAT_ONLY[c]||CAT_ONLY[c]===sys);
+const catsFor=sys=>MAT_CATS.filter(c=>!CAT_ONLY[c]||String(sys||'').split('＋').includes(CAT_ONLY[c]));
 const catOf=m=>MAT_CATS.includes(m.cat)?m.cat:'其他材料';
 /* 材料所屬系統：有手動指定就用指定的，否則依類別推定 */
 /* 電線廠牌統一為華新麗華（含先前已建立的品項） */
@@ -749,7 +751,7 @@ const autoSys=(name,cat)=>{const n=String(name||'').normalize('NFKC').toUpperCas
   if(/6445|SGP/.test(n))return '空調';     // 鍍鋅鋼管 CNS 6445：空調
   if(/4626|STPG|SCH40/.test(n))return '消防';  // 鍍鋅鋼管 CNS 4626：消防
   return CAT_SYS[cat]||''};
-const matSys=m=>(m.sys!=null&&m.sys!==''?String(m.sys):autoSys(m.name,catOf(m))).split('＋')[0];   // 舊資料的組合系統（電氣＋弱電）取第一個
+const matSys=m=>m.sys!=null&&m.sys!==''?String(m.sys):autoSys(m.name,catOf(m));   // 可複選，多個系統以「＋」串接（例：電氣＋弱電）
 const sysTags=v=>String(v||'').split('＋').filter(Boolean).map(g=>`<span class="systag" style="--c:${SYS_C[g]||OTHER_TILE};margin-right:4px">${esc(g)}</span>`).join('');
 const MAT_CATALOG=(()=>{const L=[],add=(cat,name,brand,unit,specs,alias,proj,sys,auto)=>specs.forEach((s,i)=>L.push({cat,name,brand,unit,spec:s,alias,ord:i,...(proj?{proj}:{}),...(sys?{sys}:{}),...(auto?{auto:1}:{})}));
   const PVC=['1/2','3/4','1"','1-1/2','2"','2-1/2','3"','4"','5"','6"','8"'];
@@ -1364,6 +1366,25 @@ async function seedAutoMats(pid){if(!isAdmin()||seedAutoMats.busy)return;
   const l=catalogMissing(pid).filter(c=>c.auto&&!LS.get('seed_'+pid+'|'+matKey(c)));if(!l.length)return;seedAutoMats.busy=1;
   try{for(const {proj:_p,auto:_a,...c} of l){LS.set('seed_'+pid+'|'+matKey(c),'1');await save('materials',{...c,id:'mat-'+pid+'-'+uid(),projectId:pid,plan:0,created:Date.now()})}
     toast(`已加入 ${l.length} 個${[...new Set(l.map(c=>c.cat))].join('、')}品項`);render()}finally{seedAutoMats.busy=0}}
+/* 進場材料累計匯出 Excel（SheetJS，第一次使用需要網路載入） */
+async function exportMatXlsx(){const b=$('#expMat');b.disabled=true;const t0=b.textContent;b.textContent='產生中…';
+  try{if(!window.XLSX)await loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+    const pj=proj(curProj),dl=delivsOf(curProj).slice().sort((a,b)=>a.at-b.at),mats=matsOf(curProj),day=t=>t?fmtTs(t).slice(0,10):'';
+    const st=d=>!d.inspected?'未查驗':d.inspResult==='fail'?'不合格':d.inspResult==='pass'?'合格':'已查驗';
+    const sum=mats.map(m=>{const ls=dl.flatMap(d=>(d.lines||[]).filter(l=>l.matId===m.id).map(l=>({d,l})));if(!ls.length)return null;
+      const q=f=>ls.filter(f).reduce((a,{l})=>a+num(l.qty),0),mm=ls.reduce((a,{l})=>a+lineM(l),0);
+      return {'系統':matSys(m),'類別':catOf(m),'品名':m.name,'規格':m.spec||'','廠牌':matBrand(m),'單位':m.unit||'','累計進場數量':q(()=>1),'一支幾米':num(m.len)||'','累計米數':mm?Math.round(mm*100)/100:'',
+        '查驗合格':q(({d})=>d.inspected&&d.inspResult!=='fail'),'查驗不合格':q(({d})=>d.inspected&&d.inspResult==='fail'),'未查驗':q(({d})=>!d.inspected),'進場次數':new Set(ls.map(x=>x.d.id)).size,'最後進場日':day(Math.max(...ls.map(x=>x.d.at)))}}).filter(Boolean);
+    const det=dl.flatMap(d=>(d.lines||[]).map(l=>{const m=S.materials.find(x=>x.id===l.matId)||{};return {'進場時間':fmtTs(d.at).slice(0,16),'出貨日':d.docDate||'','廠商':d.supplier||'','單號':d.docNo||'','登錄人':d.byName||'',
+      '系統':m.id?matSys(m):'','類別':m.id?catOf(m):'','品名規格':l.name,'數量':num(l.qty),'單位':l.unit||'','米數':lineM(l)?Math.round(lineM(l)*100)/100:'','查驗結果':st(d),'查驗時間':d.inspected?fmtTs(d.inspOn||d.inspAt).slice(0,16):'','查驗人':d.inspBy||'','查驗備註':d.inspNote||'','登錄方式':d.manual?'手動':'出貨單'}}));
+    if(!det.length){toast('目前沒有進場紀錄可匯出');return}
+    const wb=XLSX.utils.book_new(),sh=(rows,w)=>{const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=w.map(x=>({wch:x}));return ws};
+    XLSX.utils.book_append_sheet(wb,sh(sum,[8,12,28,18,10,6,12,9,10,10,10,8,8,12]),'進場累計');
+    XLSX.utils.book_append_sheet(wb,sh(det,[17,11,14,12,10,8,12,32,8,6,9,8,17,10,20,8]),'進場明細');
+    {const fn=`材料進場累計_${pj.short||pj.name}_${today().replace(/-/g,'')}.xlsx`,blob=new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),u=URL.createObjectURL(blob),a=document.createElement('a');
+      a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}toast(`已匯出 ${sum.length} 個品項、${det.length} 筆明細`)}
+  catch(e){console.error(e);alert('匯出失敗：'+(e.message||e)+'\n第一次匯出需要網路連線')}
+  finally{b.disabled=false;b.textContent=t0}}
 function viewMat(){
   seedAutoMats(curProj);
   const mats=matsOf(curProj),dl=delivsOf(curProj),arrived=mats.filter(m=>recvOf(m.id)>0);
@@ -1381,8 +1402,9 @@ function viewMat(){
       <table class="mtab"><thead><tr><th>品名／規格</th><th style="text-align:right">已進場</th></tr></thead><tbody>${l.map(matRow).join('')}</tbody></table></details>`}).join('')}</div>`
       :`<div class="empty" style="margin-top:8px">還沒有材料品項。${isAdmin()?'可先「新增品項」或「比照查驗 APP 建立」，或直接拍出貨單自動建立。':'可直接拍出貨單登錄。'}</div>`}</details></section>`;
   const cm=isAdmin()?catalogMissing(curProj).length:0;
-  setBar(`${isAdmin()?'<button class="btn" id="addMat">＋ 新增品項</button>':''}${cm?`<button class="btn" id="impCat">比照查驗 APP 建立（${cm}）</button>`:''}<span class="grow"></span><label class="btn primary" for="docIn">📷 拍出貨單</label>`);
+  setBar(`<button class="btn" id="expMat">📊 匯出 Excel</button>${cm?`<button class="btn" id="impCat">比照查驗 APP 建立（${cm}）</button>`:''}<span class="grow"></span>${isAdmin()?'<button class="btn" id="addMat">＋ 新增品項</button>':''}<label class="btn primary" for="docIn">📷 拍出貨單</label>`);
   if($('#addMat'))$('#addMat').onclick=()=>openMat(null);
+  $('#expMat').onclick=exportMatXlsx;
   if($('#impCat'))$('#impCat').onclick=importCatalog;
   document.querySelectorAll('details[data-mcat]').forEach(d=>d.addEventListener('toggle',()=>{d.open?matOpen.add(d.dataset.mcat):matOpen.delete(d.dataset.mcat)}));
 }
@@ -1446,7 +1468,7 @@ function viewDeliv(id){
 let editMat=null;
 function openMat(m){editMat=m;const f=$('#matForm');$('#matDlgT').textContent=m?'編輯材料品項':'新增材料品項';
   f.cat.innerHTML=MAT_CATS.map(c=>`<option>${c}</option>`).join('');
-  f.sys.innerHTML='<option value="">未指定</option>'+['電氣','弱電','消防','空調','給排水','其他'].map(c=>`<option>${c}</option>`).join('');f.sys.value=m?matSys(m):'';
+  f.sys.value=m?matSys(m):'';delete $('#mSysBox').dataset.open;
   const au=()=>{if(f.sys.dataset.touched)return;const v=autoSys(f.name.value,f.cat.value);if(v)f.sys.value=v};const CAT_BRAND={'電線':'華新麗華','消防設備':'華鳳','EMT管':'鑫陽'};
   const lists=()=>{const c=f.cat.value,l=MAT_CATALOG.filter(x=>x.cat===c&&(!x.proj||x.proj===curProj));
     $('#matNameList').innerHTML=[...new Set(l.map(x=>x.name))].map(n=>`<option value="${esc(n)}">`).join('');
@@ -1490,7 +1512,7 @@ function openMat(m){editMat=m;const f=$('#matForm');$('#matDlgT').textContent=m?
     if(t.dataset.cpg)return cpOpen(t.dataset.cpg);if(t.dataset.cpb)return cpOpen('');
     const nS=$('#nameSel');cpClose();f.spec.value='';delete $('#specSel').dataset.other;
     if(t.dataset.cpo){nS.dataset.other='1';f.name.value='';f.name.oninput();f.name.focus()}else{delete nS.dataset.other;f.name.value=t.dataset.cpn;f.name.oninput()}};
-  if(!openMat.cpBound){openMat.cpBound=1;$('#matDlg').addEventListener('click',e=>{if(!e.target.closest('#namePick')){$('#namePick .cppanel').hidden=true;$('#namePick .cpsub').hidden=true}})}
+  if(!openMat.cpBound){openMat.cpBound=1;$('#matDlg').addEventListener('click',e=>{if(!e.target.closest('#namePick')){$('#namePick .cppanel').hidden=true;$('#namePick .cpsub').hidden=true}if(!e.target.closest('#mSysBox')){const b=$('#mSysBox');if(b.dataset.open){delete b.dataset.open;const l=b.querySelector('.clist');if(l)l.hidden=true}}})}
   $('#grpSel').onchange=()=>{const nm=f.name.value.trim();if(MAT_CATALOG.some(x=>x.name===nm)){f.name.value='';f.spec.value=''}delete $('#nameSel').dataset.other;f.name.oninput()};
   $('#nameSel').onchange=e=>{const v=e.target.value,nS=e.target;if(v===OTH){nS.dataset.other='1';f.name.value=''}else{delete nS.dataset.other;f.name.value=v}
     f.spec.value='';delete $('#specSel').dataset.other;f.name.oninput();if(v===OTH)f.name.focus()};
@@ -1510,8 +1532,21 @@ function openMat(m){editMat=m;const f=$('#matForm');$('#matDlgT').textContent=m?
   const syncBrand=()=>{const sel=$('#brandSel'),opts=BRANDS[f.cat.value]||[],v=f.brand.value.trim(),fixed=!!FIXED_BRAND[f.cat.value];
     sel.innerHTML=opts.map(b=>`<option>${esc(b)}</option>`).join('')+(fixed?'':`<option value="${BRAND_OTHER}">其他（自行輸入）</option>`);
     sel.hidden=!opts.length;sel.disabled=fixed;const listed=opts.includes(v);sel.value=listed?v:BRAND_OTHER;f.brand.hidden=!!opts.length&&(listed||fixed);};
-  const drawMSys=()=>{const opt=v=>{const [g,g2]=v.split('＋');return {v,t:v||'未指定',c:v?(SYS_C[g]||OTHER_TILE):'#7b8a95',ic:v?(SYS_IC[g]||MORE_IC):ALL_IC,...(g2?{c2:SYS_C[g2]||OTHER_TILE,ic2:SYS_IC[g2]||MORE_IC}:{}),n:''}};
-    $('#mSysBox').innerHTML=csel('mSys',f.sys.value,[...f.sys.options].map(o=>opt(o.value)),v=>{f.sys.value=v;f.sys.onchange();drawMSys()})};
+  /* 系統（可複選）：點選切換勾選，清單保持開啟；存成「電氣＋弱電」 */
+  const SYS_LIST=['電氣','弱電','消防','空調','給排水','其他'];
+  const drawMSys=()=>{const box=$('#mSysBox'),sel=String(f.sys.value||'').split('＋').filter(Boolean),open=!!box.dataset.open;
+    const ic=g=>`<span class="ci" style="--c:${SYS_C[g]||OTHER_TILE}"><svg viewBox="0 0 24 24">${SYS_IC[g]||MORE_IC}</svg></span>`;
+    const head=sel.length?sel.map(g=>`${ic(g)}<span class="ct" style="flex:none">${esc(g)}</span>`).join(''):`<span class="ci" style="--c:#7b8a95"><svg viewBox="0 0 24 24">${ALL_IC}</svg></span><span class="ct">未指定</span>`;
+    box.innerHTML=`<div class="csel msel"><button type="button" class="cbtn" data-mst="1" aria-expanded="${open}" style="--c:${sel.length?SYS_C[sel[0]]||OTHER_TILE:'#7b8a95'}">${head}</button>
+      <div class="clist" ${open?'':'hidden'}>${SYS_LIST.map(g=>{const on=sel.includes(g);return `<button type="button" data-ms="${g}" class="${on?'on':''}" aria-pressed="${on}">${ic(g)}<span class="ct">${g}</span><span class="ck">${on?'✓':''}</span></button>`}).join('')}
+      <div class="msacts"><button type="button" data-msclr="1">清除</button><button type="button" data-msok="1" class="ok">完成</button></div></div></div>`};
+  $('#mSysBox').onclick=e=>{const t=e.target.closest('button');if(!t)return;e.stopPropagation();const box=$('#mSysBox');
+    document.querySelectorAll('.csel:not(.msel) .clist').forEach(l=>l.hidden=true);
+    if(t.dataset.mst){if(box.dataset.open)delete box.dataset.open;else box.dataset.open='1';return drawMSys()}
+    if(t.dataset.msok){delete box.dataset.open;return drawMSys()}
+    let sel=String(f.sys.value||'').split('＋').filter(Boolean);
+    if(t.dataset.msclr)sel=[];else{const g=t.dataset.ms;sel=sel.includes(g)?sel.filter(x=>x!==g):[...sel,g]}
+    f.sys.value=SYS_LIST.filter(g=>sel.includes(g)).join('＋');f.sys.onchange();drawMSys()};
   $('#brandSel').onchange=e=>{const v=e.target.value;delete f.brand.dataset.auto;if(v===BRAND_OTHER){if((BRANDS[f.cat.value]||[]).includes(f.brand.value))f.brand.value='';f.brand.hidden=false;f.brand.focus()}else{f.brand.value=v;f.brand.hidden=true}};
   // 系統改變時重排類別選單；目前類別若不適用就改回「其他材料」（編輯舊品項時保留原類別）
   const drawCats=keepOld=>{const cur=f.cat.value,l=catsFor(f.sys.value);if(keepOld&&cur&&!l.includes(cur))l.splice(l.length-1,0,cur);
