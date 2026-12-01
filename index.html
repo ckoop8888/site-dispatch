@@ -409,6 +409,15 @@ dialog::backdrop{background:rgba(10,20,28,.55)}
 </div></dialog>
 
 <!-- 照片檢視 -->
+<!-- 新增進場：選擇方式 -->
+<dialog id="addInDlg"><div class="dlg">
+  <h2>新增進場</h2>
+  <div class="bigs">
+    <label class="big" for="docIn" id="addInDoc"><b>📷 拍出貨單</b><span>拍照自動辨識<br>品項數量累加</span></label>
+    <button class="big" type="button" id="addInManual"><b>✍️ 手動新增</b><span>輸入品項與進場數量<br>可一次加多項</span></button>
+  </div>
+  <div class="acts"><button class="btn" type="button" id="addInClose">取消</button></div>
+</div></dialog>
 <dialog id="viewDlg"><img id="viewImg" alt=""><div class="acts"><button class="btn small" type="button" id="viewClose">關閉</button></div></dialog>
 
 <!-- 設定 -->
@@ -833,7 +842,7 @@ function viewHome(){
       <button class="${curCat==='mat'?'on':''}" data-cat="mat"><span class="em"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 17 L24 10 L41 17 L24 24 Z" fill="#f3cf9a" stroke="#8a6141" stroke-width="2" stroke-linejoin="round"/><path d="M7 17 V36 L24 43 V24 Z" fill="#e2ac6c" stroke="#8a6141" stroke-width="2" stroke-linejoin="round"/><path d="M41 17 V36 L24 43 V24 Z" fill="#d79a55" stroke="#8a6141" stroke-width="2" stroke-linejoin="round"/><path d="M15.5 13.5 L32.5 20.5 V26" fill="none" stroke="#c98f5a" stroke-width="3"/><circle cx="11.0" cy="30" r="2" fill="#2b3a4a"/><circle cx="20.0" cy="30" r="2" fill="#2b3a4a"/><circle cx="7.5" cy="33.5" r="2" fill="#f7a8b8"/><circle cx="23.5" cy="33.5" r="2" fill="#f7a8b8"/><path d="M13.0 33.5 Q15.5 36 18.0 33.5" fill="none" stroke="#2b3a4a" stroke-width="1.9" stroke-linecap="round"/><path d="M41 6 l1.2 2.6 2.6 1.2 -2.6 1.2 -1.2 2.6 -1.2 -2.6 -2.6 -1.2 2.6 -1.2 Z" fill="#ffd25c"/></svg></span><span><b>材料進場</b><small class="num">${uninspOf(curProj).length?`未查驗 ${uninspOf(curProj).length} 筆`:arrivedOf(curProj).length?`已進場 ${arrivedOf(curProj).length} 項`:'尚無進場'}</small></span></button>
     </div></section>
     ${curCat==='mat'?`<section><p class="label">材料進場 · 作業</p><div class="bigs">
-      <label class="big" for="docIn"><b>拍出貨單</b><span>拍照自動辨識<br>品項數量累加</span></label>
+      <button class="big" type="button" id="addIn"><b>新增進場</b><span>拍出貨單自動辨識<br>或手動新增品項</span></button>
       <button class="big" data-go="mat"><b>進場紀錄</b><span class="num">${delivsOf(curProj).length?`未查驗 ${uninspOf(curProj).length} 筆 · 已查驗 ${delivsOf(curProj).length-uninspOf(curProj).length} 筆`:'尚無進場'}</span></button>
     </div></section>
     <section><p class="label">監造查驗 · 未查驗（${uninspOf(curProj).length}）</p><div class="list">${uninspOf(curProj).map(delivCard).join('')||`<div class="empty">${delivsOf(curProj).length?'✅ 進場材料都已查驗':'尚無進場紀錄'}</div>`}</div></section>`:`<section><p class="label">派工排程 · 依日期</p><div class="bigs">
@@ -1677,7 +1686,11 @@ async function openBk(){
   drawTheme();
   try{const e=await navigator.storage.estimate();$('#bkStore').textContent=`已使用約 ${(e.usage/1048576).toFixed(1)} MB／可用約 ${Math.round((e.quota-e.usage)/1048576)} MB`}catch(e){$('#bkStore').textContent=''}
   $('#bkDlg').showModal()}
-$('#bkBtn').onclick=openBk;$('#bkClose').onclick=()=>$('#bkDlg').close();
+$('#bkBtn').onclick=openBk;
+/* 首頁「新增進場」：先選拍出貨單或手動新增 */
+document.addEventListener('click',e=>{if(e.target.closest('#addIn'))$('#addInDlg').showModal()});
+$('#addInClose').onclick=()=>$('#addInDlg').close();$('#addInDoc').onclick=()=>$('#addInDlg').close();
+$('#addInManual').onclick=()=>{$('#addInDlg').close();openMat(null)};$('#bkClose').onclick=()=>$('#bkDlg').close();
 function drawTheme(){document.querySelectorAll('.themeSel').forEach(x=>x.value=LS.get('theme')||'')}
 document.querySelectorAll('.themeSel').forEach(x=>x.onchange=e=>{const v=e.target.value;LS.set('theme',v);if(v)document.documentElement.dataset.theme=v;else delete document.documentElement.dataset.theme;drawTheme()});
 $('#bkExport').onclick=async()=>{const b=$('#bkExport');b.disabled=true;b.textContent='打包中…';
