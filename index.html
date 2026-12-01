@@ -276,7 +276,8 @@ dialog::backdrop{background:rgba(10,20,28,.55)}
 .cpick{position:relative;flex:1;min-width:0}
 .cpbtn{width:100%;min-height:42px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:9px 34px 9px 12px;text-align:left;cursor:pointer;position:relative;color:inherit;font-size:15px}
 .cpbtn::after{content:"";position:absolute;right:14px;top:50%;border:5px solid transparent;border-top-color:var(--ink-2);transform:translateY(-25%)}
-.cpbtn .gi{margin-right:6px}
+.cpbtn .gi,.cppanel .gi{display:inline-flex;color:var(--c)}.cpbtn .gi{margin-right:6px;vertical-align:-4px}
+.gsv{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .cppanel{position:absolute;left:0;top:calc(100% + 4px);z-index:5;min-width:240px;max-width:100%;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.35);padding:6px;max-height:55vh;overflow:auto}
 .cppanel button{width:100%;display:flex;align-items:center;gap:10px;padding:10px 12px;border:0;background:transparent;border-radius:7px;cursor:pointer;text-align:left;color:inherit;font-size:15px}
 .cppanel button:hover,.cppanel button.on{background:var(--surface-2)}
@@ -789,7 +790,11 @@ const MAT_CATALOG=(()=>{const L=[],add=(cat,name,brand,unit,specs,alias,proj,sys
   for(const x of L)for(const g in GRP)if(GRP[g].includes(x.name))x.grp=g;
   return L})();
 /* 分類外觀比照查驗 APP 的設備選單 */
-const GRP_META={'火警':{c:'#e5534b',ic:'🔥'},'廣播避難':{c:'#3fb950',ic:'📢'},'撒水':{c:'#4493f8',ic:'💧'},'排煙':{c:'#a371f7',ic:'🌀'}};
+const gsv=d=>`<svg class="gsv" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;   // 圖示用分類顏色（currentColor）
+const GRP_META={'火警':{c:'#e5534b',ic:gsv('<path d="M12 22c4 0 7-2.7 7-6.8 0-3.8-2.7-6.2-4.4-8.7-.4 2.1-1.5 3.3-2.6 3.8C12.4 7 11 4.3 8.5 2 8.8 6 5 8.6 5 13.9 5 18.6 8 22 12 22z"/>')},
+  '廣播避難':{c:'#3fb950',ic:gsv('<path d="M3 10v4h4l6 4V6L7 10H3z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>')},
+  '撒水':{c:'#4493f8',ic:gsv('<path d="M12 2.5S5.5 10 5.5 14.5a6.5 6.5 0 0 0 13 0C18.5 10 12 2.5 12 2.5z"/>')},
+  '排煙':{c:'#a371f7',ic:gsv('<circle cx="12" cy="12" r="1.8"/><path d="M12 10.2C11 6 12.5 2.5 15.5 3c2 .4 2.3 2.8.8 4.3-1.2 1.2-2.6 2-4.3 2.9zM13.8 12c4.2-1 7.7.5 7.2 3.5-.4 2-2.8 2.3-4.3.8-1.2-1.2-2-2.6-2.9-4.3zM12 13.8c1 4.2-.5 7.7-3.5 7.2-2-.4-2.3-2.8-.8-4.3 1.2-1.2 2.6-2 4.3-2.9zM10.2 12C6 13 2.5 11.5 3 8.5c.4-2 2.8-2.3 4.3-.8 1.2 1.2 2 2.6 2.9 4.3z"/>')}};
 const GRP_ORDER=['火警','廣播避難','撒水','排煙'],grpSort=a=>a.sort((x,y)=>GRP_ORDER.indexOf(x)-GRP_ORDER.indexOf(y));
 const matKey=m=>m.cat+'|'+m.name+'|'+(m.spec||'');
 const catalogMissing=pid=>{const have=new Set(S.materials.filter(m=>m.projectId===pid).map(m=>catOf(m)+'|'+m.name+'|'+(m.spec||'')));return MAT_CATALOG.filter(c=>(!c.proj||c.proj===pid)&&!have.has(matKey(c)))};
@@ -1441,7 +1446,7 @@ function openMat(m){editMat=m;const f=$('#matForm');$('#matDlgT').textContent=m?
     nS.value=names.includes(nm)?nm:(nm||nS.dataset.other)?OTH:'';
     const np=$('#namePick'),grouped=!!groups.length;np.hidden=!grouped;if(grouped){nS.hidden=true;
       const isOther=!hit&&(nm||nS.dataset.other),gm=hit&&GRP_META[hit.grp]||{};
-      np.querySelector('.cpbtn').innerHTML=hit?`${gm.ic?`<span class="gi">${gm.ic}</span>`:''}${esc(nm)}`:isOther?'其他（自行輸入）':'<span class="muted">請選擇</span>';
+      const cb=np.querySelector('.cpbtn');cb.style.setProperty('--c',gm.c||'var(--ink)');cb.innerHTML=hit?`${gm.ic?`<span class="gi">${gm.ic}</span>`:''}${esc(nm)}`:isOther?'其他（自行輸入）':'<span class="muted">請選擇</span>';
       f.name.hidden=!isOther}
     else f.name.hidden=!nS.hidden&&nS.value!==OTH;
     nS.required=false;f.name.required=false;   // 品名必填改在存檔時檢查（下拉與輸入框會切換顯示）
@@ -1450,8 +1455,8 @@ function openMat(m){editMat=m;const f=$('#matForm');$('#matDlgT').textContent=m?
     sS.value=sp.includes(sv)?sv:(sv||sS.dataset.other)?OTH:'';f.spec.hidden=!sS.hidden&&sS.value!==OTH};
   const cpOpen=(lv)=>{const np=$('#namePick'),pn=np.querySelector('.cppanel'),l=MAT_CATALOG.filter(x=>x.cat===f.cat.value&&(!x.proj||x.proj===curProj));
     const groups=grpSort([...new Set([...l.map(x=>x.grp).filter(Boolean),...(f.cat.value==='消防設備'?GRP_ORDER:[])])]),nm=f.name.value.trim();
-    if(!lv)pn.innerHTML=groups.map(g=>{const m=GRP_META[g]||{c:'var(--ink)'};return `<button type="button" data-cpg="${esc(g)}" style="--c:${m.c}"><span>${m.ic||''}</span><span class="gn">${esc(g)}</span><span class="ar">▶</span></button>`}).join('')+'<button type="button" data-cpo="1">其他</button>';
-    else{const m=GRP_META[lv]||{c:'var(--ink)'};pn.innerHTML=`<button type="button" class="back" data-cpb="1" style="--c:${m.c}">‹ ${m.ic||''} ${esc(lv)}</button>`+([...new Set(l.filter(x=>x.grp===lv).map(x=>x.name))].map(n=>`<button type="button" data-cpn="${esc(n)}" class="${n===nm?'on':''}">${esc(n)}</button>`).join('')||'<div class="muted" style="padding:8px 12px">尚無預設品項</div>')+'<button type="button" data-cpo="1" class="muted">其他（自行輸入）</button>'}
+    if(!lv)pn.innerHTML=groups.map(g=>{const m=GRP_META[g]||{c:'var(--ink)'};return `<button type="button" data-cpg="${esc(g)}" style="--c:${m.c}"><span class="gi">${m.ic||''}</span><span class="gn">${esc(g)}</span><span class="ar">▶</span></button>`}).join('')+'<button type="button" data-cpo="1">其他</button>';
+    else{const m=GRP_META[lv]||{c:'var(--ink)'};pn.innerHTML=`<button type="button" class="back" data-cpb="1" style="--c:${m.c}">‹ <span class="gi">${m.ic||''}</span> ${esc(lv)}</button>`+([...new Set(l.filter(x=>x.grp===lv).map(x=>x.name))].map(n=>`<button type="button" data-cpn="${esc(n)}" class="${n===nm?'on':''}">${esc(n)}</button>`).join('')||'<div class="muted" style="padding:8px 12px">尚無預設品項</div>')+'<button type="button" data-cpo="1" class="muted">其他（自行輸入）</button>'}
     pn.hidden=false};
   $('#namePick').onclick=e=>{const pn=$('#namePick .cppanel'),t=e.target.closest('button');if(!t)return;e.stopPropagation();
     if(t.classList.contains('cpbtn')){if(pn.hidden){const h=MAT_CATALOG.find(x=>x.cat===f.cat.value&&x.name===f.name.value.trim());cpOpen(h&&h.grp||'')}else pn.hidden=true;return}
