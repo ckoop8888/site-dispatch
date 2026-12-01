@@ -1394,6 +1394,14 @@ let matSysSel=LS.get('matSysSel')||'';
 /* 已進場材料依系統分組（複選系統的品項會出現在各系統；沒指定系統歸「未指定」） */
 function matSysGroups(list){const by={};for(const m of list){const ss=String(matSys(m)||'').split('＋').filter(Boolean);for(const k of ss.length?ss:['未指定'])(by[k]=by[k]||[]).push(m)}
   return ['電氣','消防','空調','弱電','給排水','其他','未指定'].filter(k=>by[k]||['電氣','消防','空調','弱電','給排水'].includes(k)).map(k=>({k,l:by[k]||[],c:k==='未指定'?'#7b8a95':SYS_C[k]||OTHER_TILE,ic:k==='未指定'?ALL_IC:SYS_IC[k]||MORE_IC,un:(by[k]||[]).filter(m=>uninspQty(m.id)>0).length}))}
+/* 進場紀錄依系統分組（未查驗／已查驗各自一組按鈕；兩個標案通用） */
+const delivSel={u:LS.get('delivSelU')||'',i:LS.get('delivSelI')||''};
+function delivGroups(list){const by={};for(const d of list){const ss=delivSys(d);for(const k of ss.length?ss:['未指定'])(by[k]=by[k]||[]).push(d)}
+  return ['電氣','消防','空調','弱電','給排水','其他','未指定'].filter(k=>by[k]||['電氣','消防','空調','弱電','給排水'].includes(k)).map(k=>({k,l:by[k]||[],c:k==='未指定'?'#7b8a95':SYS_C[k]||OTHER_TILE,ic:k==='未指定'?ALL_IC:SYS_IC[k]||MORE_IC}))}
+function delivSection(key,title,list,emptyTxt){const sel=delivSel[key],gs=delivGroups(list),cur=gs.find(g=>g.k===sel);
+  return `<section><p class="label">${title}（${list.length}）${cur?`<button class="btn small" data-dsys="${key}|${esc(sel)}" style="margin-left:8px">收合</button>`:''}</p>
+    ${list.length?`<div class="stiles mstiles ${cur?'dim':''}">${gs.map(g=>`<button class="stile ${g.k===sel?'on':''}" data-dsys="${key}|${esc(g.k)}" style="--c:${g.c}"><span class="ic"><svg viewBox="0 0 24 24">${g.ic}</svg></span><b>${esc(g.k)}</b><small>${g.l.length} 筆</small></button>`).join('')}</div>
+      ${cur?`<div class="list" style="margin-top:10px">${cur.l.map(delivCard).join('')||`<div class="empty">${esc(cur.k)}沒有${title.replace('進場紀錄 · ','')}的進場紀錄</div>`}</div>`:''}`:`<div class="empty">${emptyTxt}</div>`}</section>`}
 /* 進場紀錄所含系統 */
 const delivSys=d=>[...new Set((d.lines||[]).flatMap(l=>{const m=S.materials.find(x=>x.id===l.matId);return m?String(matSys(m)||'').split('＋').filter(Boolean):[]}))];
 function viewMat(){
@@ -1407,8 +1415,8 @@ function viewMat(){
       return `<div class="stiles mstiles ${cur?'dim':''}">${gs.map(g=>`<button class="stile ${g.k===matSysSel?'on':''}" data-matsys="${esc(g.k)}" style="--c:${g.c}"><span class="ic"><svg viewBox="0 0 24 24">${g.ic}</svg></span><b>${esc(g.k)}</b><small>${g.l.length} 項${g.un?` · 未查驗 ${g.un}`:''}</small></button>`).join('')}</div>
         ${cur&&!cur.l.length?`<div class="empty" style="margin-top:10px">${esc(cur.k)}目前還沒有進場材料</div>`:''}${cur&&cur.l.length?`<div class="panel" style="padding:4px 10px;margin-top:10px;border-top:3px solid ${cur.c}"><table class="mtab"><thead><tr><th>${esc(cur.k)} · 品名／規格</th><th style="text-align:right">已進場</th></tr></thead><tbody>${cur.l.map(matRow).join('')}</tbody></table></div>`:''}`})()
       :`<div class="empty">目前還沒有材料進場。<br>拍出貨單登錄後，進場的品項和數量會顯示在這裡。</div>`}</section>
-    <section><p class="label">進場紀錄 · 未查驗（${dl.filter(d=>!d.inspected).length}）</p><div class="list">${dl.filter(d=>!d.inspected).map(delivCard).join('')||`<div class="empty">${dl.length?'全部已查驗':'尚無進場紀錄'}</div>`}</div></section>
-    ${dl.some(d=>d.inspected)?`<section><p class="label">進場紀錄 · 已查驗（${dl.filter(d=>d.inspected).length}）</p><div class="list">${dl.filter(d=>d.inspected).slice(0,30).map(delivCard).join('')}</div></section>`:''}`;
+    ${delivSection('u','進場紀錄 · 未查驗',dl.filter(d=>!d.inspected),dl.length?'全部已查驗':'尚無進場紀錄')}
+    ${dl.some(d=>d.inspected)?delivSection('i','進場紀錄 · 已查驗',dl.filter(d=>d.inspected),''):''}`;
   const cm=isAdmin()?catalogMissing(curProj).length:0;
   setBar(`<button class="btn nw" id="expMat"><span class="lg">📊 匯出 Excel</span><span class="sm">📊 Excel</span></button>${cm?`<button class="btn nw" id="impCat"><span class="lg">比照查驗 APP 建立（${cm}）</span><span class="sm">建立（${cm}）</span></button>`:''}<span class="grow"></span>${isAdmin()?'<button class="btn nw" id="addMat"><span class="lg">＋ 新增品項</span><span class="sm">＋ 品項</span></button>':''}<label class="btn primary nw" for="docIn"><span class="lg">📷 拍出貨單</span><span class="sm">📷 拍單</span></label>`);
   if($('#addMat'))$('#addMat').onclick=()=>openMat(null);
@@ -1850,6 +1858,7 @@ document.addEventListener('click',async e=>{
   const cb=e.target.closest('.csel .cbtn');document.querySelectorAll('.csel .clist').forEach(l=>{if(!cb||l.parentNode!==cb.parentNode){l.hidden=true;l.previousElementSibling.setAttribute('aria-expanded','false')}});
   if(cb){const l=cb.nextElementSibling;l.hidden=!l.hidden;cb.setAttribute('aria-expanded',String(!l.hidden));return}
   const ao=e.target.closest('[data-addon]');if(ao){if($('#dayDlg').open)$('#dayDlg').close();openTask(null,ao.dataset.addon);return}
+  const ds=e.target.closest('[data-dsys]');if(ds){const [k,v]=ds.dataset.dsys.split('|');delivSel[k]=delivSel[k]===v?'':v;LS.set(k==='u'?'delivSelU':'delivSelI',delivSel[k]);render();return}
   const ms=e.target.closest('[data-matsys]');if(ms){matSysSel=matSysSel===ms.dataset.matsys?'':ms.dataset.matsys;LS.set('matSysSel',matSysSel);render();return}
   const cs=e.target.closest('[data-calsys]');if(cs){calSys=cs.dataset.calsys;LS.set('calSys',calSys);render();return}
   const cl=e.target.closest('[data-cal]');if(cl){calSel=cl.dataset.cal;render();openDaySheet(calSel);return}
