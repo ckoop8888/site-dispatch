@@ -835,7 +835,8 @@ function viewHome(){
     ${curCat==='mat'?`<section><p class="label">材料進場 · 作業</p><div class="bigs">
       <label class="big" for="docIn"><b>拍出貨單</b><span>拍照自動辨識<br>品項數量累加</span></label>
       <button class="big" data-go="mat"><b>進場紀錄</b><span class="num">${delivsOf(curProj).length?`未查驗 ${uninspOf(curProj).length} 筆 · 已查驗 ${delivsOf(curProj).length-uninspOf(curProj).length} 筆`:'尚無進場'}</span></button>
-    </div></section>`:`<section><p class="label">派工排程 · 依日期</p><div class="bigs">
+    </div></section>
+    <section><p class="label">監造查驗 · 未查驗（${uninspOf(curProj).length}）</p><div class="list">${uninspOf(curProj).map(delivCard).join('')||`<div class="empty">${delivsOf(curProj).length?'✅ 進場材料都已查驗':'尚無進場紀錄'}</div>`}</div></section>`:`<section><p class="label">派工排程 · 依日期</p><div class="bigs">
       <button class="big" data-go="day/${today()}"><b>今日派工</b><span class="num">${dLabel(today()).replace(/（.*?）$/,'')}<br><span class="dsplit"><i class="ng">未完成 ${td.length-doneToday}</i><i class="ok">已完成 ${doneToday}</i></span></span></button>
       <button class="big" data-go="cal/${today().slice(0,7)}"><b>總排程表</b><span class="num">${today().slice(0,4)}/${+today().slice(5,7)} 月<br>本月 ${monthTasks(curProj,today().slice(0,7)).length} 項 · 明日 ${tmPub} 項</span></button>
     </div></section>`}
