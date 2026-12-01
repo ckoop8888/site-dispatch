@@ -278,9 +278,10 @@ dialog::backdrop{background:rgba(10,20,28,.55)}
 .cpbtn::after{content:"";position:absolute;right:14px;top:50%;border:5px solid transparent;border-top-color:var(--ink-2);transform:translateY(-25%)}
 .cpbtn .gi,.cppanel .gi{display:inline-flex;color:var(--c)}.cpbtn .gi{margin-right:6px;vertical-align:-4px}
 .gsv{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.cppanel{position:absolute;left:0;top:calc(100% + 4px);z-index:5;min-width:240px;max-width:100%;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.35);padding:6px;max-height:55vh;overflow:auto}
-.cppanel button{width:100%;display:flex;align-items:center;gap:10px;padding:10px 12px;border:0;background:transparent;border-radius:7px;cursor:pointer;text-align:left;color:inherit;font-size:15px}
-.cppanel button:hover,.cppanel button.on{background:var(--surface-2)}
+.cppanel,.cpsub{position:absolute;left:0;top:calc(100% + 4px);z-index:5;min-width:240px;max-width:100%;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.35);padding:6px;max-height:55vh;overflow:auto}
+.cpsub{min-width:280px;max-width:340px;border-color:var(--c);z-index:6}.cpsub .hd{padding:8px 12px 10px;font-weight:700;color:var(--c);border-bottom:1px solid var(--line);margin-bottom:4px}
+.cppanel button,.cpsub button{width:100%;display:flex;align-items:center;gap:10px;padding:10px 12px;border:0;background:transparent;border-radius:7px;cursor:pointer;text-align:left;color:inherit;font-size:15px}
+.cppanel button:hover,.cppanel button.on,.cpsub button:hover,.cpsub button.on{background:var(--surface-2)}
 .cppanel .gn{flex:1;font-weight:700;color:var(--c)}.cppanel .ar{color:var(--c);font-size:13px}
 .cppanel .back{color:var(--c);font-weight:700;border-bottom:1px solid var(--line);border-radius:7px 7px 0 0;margin-bottom:4px}.pick2 select{flex:1;min-width:0}.pick2 #grpSel{flex:.7}
 #matForm .field select+input,#matForm .pick2+input{margin-top:6px}
@@ -361,7 +362,7 @@ dialog::backdrop{background:rgba(10,20,28,.55)}
   <div class="fields">
     <label class="field"><span>廠牌</span><select id="brandSel"></select><input type="text" name="brand" placeholder="請輸入廠牌" style="margin-top:6px"></label>
   </div>
-  <div class="field"><span>品名</span><div class="pick2"><select id="grpSel" aria-label="分類" hidden></select><select id="nameSel" aria-label="品名"></select><div class="cpick" id="namePick" hidden><button type="button" class="cpbtn" aria-haspopup="menu"></button><div class="cppanel" role="menu" hidden></div></div></div><input type="text" name="name" list="matNameList" autocomplete="off" placeholder="請輸入品名"><datalist id="matNameList"></datalist></div>
+  <div class="field"><span>品名</span><div class="pick2"><select id="grpSel" aria-label="分類" hidden></select><select id="nameSel" aria-label="品名"></select><div class="cpick" id="namePick" hidden><button type="button" class="cpbtn" aria-haspopup="menu"></button><div class="cppanel" role="menu" hidden></div><div class="cpsub" role="menu" hidden></div></div></div><input type="text" name="name" list="matNameList" autocomplete="off" placeholder="請輸入品名"><datalist id="matNameList"></datalist></div>
   <div class="fields">
     <div class="field"><span>規格</span><select id="specSel" aria-label="規格"></select><input type="text" name="spec" list="matSpecList" autocomplete="off" placeholder="例：1&quot;、3.5mm²"><datalist id="matSpecList"></datalist></div>
     <label class="field"><span>單位</span><input type="text" name="unit" placeholder="支、M、個…"></label>
@@ -1453,17 +1454,28 @@ function openMat(m){editMat=m;const f=$('#matForm');$('#matDlgT').textContent=m?
     const sp=hit?l.filter(x=>x.name===nm&&x.spec).map(x=>x.spec):[],sv=f.spec.value.trim();
     sS.innerHTML=opt('','請選擇規格')+sp.map(x=>opt(x)).join('')+opt(OTH,'其他（自行輸入）');sS.hidden=!sp.length;
     sS.value=sp.includes(sv)?sv:(sv||sS.dataset.other)?OTH:'';f.spec.hidden=!sS.hidden&&sS.value!==OTH};
-  const cpOpen=(lv)=>{const np=$('#namePick'),pn=np.querySelector('.cppanel'),l=MAT_CATALOG.filter(x=>x.cat===f.cat.value&&(!x.proj||x.proj===curProj));
-    const groups=grpSort([...new Set([...l.map(x=>x.grp).filter(Boolean),...(f.cat.value==='消防設備'?GRP_ORDER:[])])]),nm=f.name.value.trim();
-    if(!lv)pn.innerHTML=groups.map(g=>{const m=GRP_META[g]||{c:'var(--ink)'};return `<button type="button" data-cpg="${esc(g)}" style="--c:${m.c}"><span class="gi">${m.ic||''}</span><span class="gn">${esc(g)}</span><span class="ar">▶</span></button>`}).join('')+'<button type="button" data-cpo="1">其他</button>';
-    else{const m=GRP_META[lv]||{c:'var(--ink)'};pn.innerHTML=`<button type="button" class="back" data-cpb="1" style="--c:${m.c}">‹ <span class="gi">${m.ic||''}</span> ${esc(lv)}</button>`+([...new Set(l.filter(x=>x.grp===lv).map(x=>x.name))].map(n=>`<button type="button" data-cpn="${esc(n)}" class="${n===nm?'on':''}">${esc(n)}</button>`).join('')||'<div class="muted" style="padding:8px 12px">尚無預設品項</div>')+'<button type="button" data-cpo="1" class="muted">其他（自行輸入）</button>'}
-    pn.hidden=false};
+  /* 設備選單（比照查驗 APP）：寬螢幕滑過分類自動在右側彈出品名；手機太窄時點分類在原處切換 */
+  const cpData=()=>{const l=MAT_CATALOG.filter(x=>x.cat===f.cat.value&&(!x.proj||x.proj===curProj));
+    return {l,groups:grpSort([...new Set([...l.map(x=>x.grp).filter(Boolean),...(f.cat.value==='消防設備'?GRP_ORDER:[])])])}};
+  const cpItems=(l,g)=>{const nm=f.name.value.trim();return ([...new Set(l.filter(x=>x.grp===g).map(x=>x.name))].map(n=>`<button type="button" data-cpn="${esc(n)}" class="${n===nm?'on':''}">${esc(n)}</button>`).join('')||'<div class="muted" style="padding:8px 12px">尚無預設品項</div>')+'<button type="button" data-cpo="1" class="muted">其他（自行輸入）</button>'};
+  const cpFly=()=>{const r=$('#namePick').getBoundingClientRect();return r.left+246+286<=window.innerWidth-8};
+  const cpOpen=(lv)=>{const np=$('#namePick'),pn=np.querySelector('.cppanel'),sb=np.querySelector('.cpsub'),{l,groups}=cpData();
+    const lv1=()=>{pn.innerHTML=groups.map(g=>{const m=GRP_META[g]||{c:'var(--ink)'};return `<button type="button" data-cpg="${esc(g)}" class="${g===lv?'on':''}" style="--c:${m.c}"><span class="gi">${m.ic||''}</span><span class="gn">${esc(g)}</span><span class="ar">▶</span></button>`}).join('')+'<button type="button" data-cpo="1">其他</button>';pn.dataset.lv=''};
+    pn.hidden=false;
+    if(!lv){lv1();sb.hidden=true;return}
+    const m=GRP_META[lv]||{c:'var(--ink)'};
+    if(cpFly()){if(pn.dataset.lv!==''||!pn.querySelector('[data-cpg]'))lv1();pn.querySelectorAll('[data-cpg]').forEach(b=>b.classList.toggle('on',b.dataset.cpg===lv));
+      sb.style.setProperty('--c',m.c);sb.innerHTML=`<div class="hd">${esc(lv)}</div>`+cpItems(l,lv);sb.style.left=(pn.offsetLeft+pn.offsetWidth+6)+'px';sb.style.top=pn.offsetTop+'px';sb.hidden=false;sb.dataset.g=lv;
+      {const box=$('#matDlg').getBoundingClientRect(),t=sb.getBoundingClientRect().top;sb.style.maxHeight=Math.max(200,Math.min(box.bottom,window.innerHeight)-t-10)+'px'}}   // 高度配合視窗，超出可捲動
+    else{sb.hidden=true;pn.dataset.lv=lv;pn.innerHTML=`<button type="button" class="back" data-cpb="1" style="--c:${m.c}">‹ <span class="gi">${m.ic||''}</span> ${esc(lv)}</button>`+cpItems(l,lv)}};
+  const cpClose=()=>{$('#namePick .cppanel').hidden=true;$('#namePick .cpsub').hidden=true};
+  $('#namePick .cppanel').onmouseover=e=>{const g=e.target.closest('[data-cpg]');if(g&&cpFly()&&$('#namePick .cpsub').dataset.g!==g.dataset.cpg||g&&$('#namePick .cpsub').hidden&&cpFly())cpOpen(g.dataset.cpg)};
   $('#namePick').onclick=e=>{const pn=$('#namePick .cppanel'),t=e.target.closest('button');if(!t)return;e.stopPropagation();
-    if(t.classList.contains('cpbtn')){if(pn.hidden){const h=MAT_CATALOG.find(x=>x.cat===f.cat.value&&x.name===f.name.value.trim());cpOpen(h&&h.grp||'')}else pn.hidden=true;return}
+    if(t.classList.contains('cpbtn')){if(pn.hidden){const h=MAT_CATALOG.find(x=>x.cat===f.cat.value&&x.name===f.name.value.trim());cpOpen(h&&h.grp||'')}else cpClose();return}
     if(t.dataset.cpg)return cpOpen(t.dataset.cpg);if(t.dataset.cpb)return cpOpen('');
-    const nS=$('#nameSel');pn.hidden=true;f.spec.value='';delete $('#specSel').dataset.other;
+    const nS=$('#nameSel');cpClose();f.spec.value='';delete $('#specSel').dataset.other;
     if(t.dataset.cpo){nS.dataset.other='1';f.name.value='';f.name.oninput();f.name.focus()}else{delete nS.dataset.other;f.name.value=t.dataset.cpn;f.name.oninput()}};
-  if(!openMat.cpBound){openMat.cpBound=1;$('#matDlg').addEventListener('click',e=>{if(!e.target.closest('#namePick'))$('#namePick .cppanel').hidden=true})}
+  if(!openMat.cpBound){openMat.cpBound=1;$('#matDlg').addEventListener('click',e=>{if(!e.target.closest('#namePick')){$('#namePick .cppanel').hidden=true;$('#namePick .cpsub').hidden=true}})}
   $('#grpSel').onchange=()=>{const nm=f.name.value.trim();if(MAT_CATALOG.some(x=>x.name===nm)){f.name.value='';f.spec.value=''}delete $('#nameSel').dataset.other;f.name.oninput()};
   $('#nameSel').onchange=e=>{const v=e.target.value,nS=e.target;if(v===OTH){nS.dataset.other='1';f.name.value=''}else{delete nS.dataset.other;f.name.value=v}
     f.spec.value='';delete $('#specSel').dataset.other;f.name.oninput();if(v===OTH)f.name.focus()};
