@@ -14,6 +14,11 @@ service cloud.firestore {
     function member() {
       return admin() || (signed() && exists(/databases/$(database)/documents/dp_members/$(email())));
     }
+    function myDoc() { return get(/databases/$(database)/documents/dp_members/$(email())).data; }
+    function hasDoc() { return signed() && exists(/databases/$(database)/documents/dp_members/$(email())); }
+    function collab() { return admin() || (hasDoc() && myDoc().get('role', '') == 'collab'); }
+    function mySys() { return hasDoc() ? myDoc().get('sys', '') : ''; }
+    function ownSys(sys) { return mySys() != '' && sys == mySys(); }
     function stamped() {
       let d = request.resource.data;
       return d.serverAt == request.time
@@ -25,7 +30,18 @@ service cloud.firestore {
     match /dp_admin/{id}    { allow read: if admin(); allow write: if false; }
     match /dp_members/{id}  { allow read: if member(); allow write: if admin(); }
     match /dp_projects/{id} { allow read: if member(); allow write: if admin(); }
-    match /dp_tasks/{id}    { allow read: if member(); allow write: if admin(); }
+    match /dp_tasks/{id} {
+      allow read: if member();
+      allow create: if collab() || ownSys(request.resource.data.sys);
+      allow update: if collab() || (ownSys(resource.data.sys) && ownSys(request.resource.data.sys));
+      allow delete: if collab();
+    }
+    match /dp_todos/{id} {
+      allow read: if member();
+      allow create, delete: if collab();
+      allow update: if collab() || (ownSys(resource.data.sys)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'doneAt', 'doneBy', 'updated']));
+    }
     match /dp_staff/{id}    { allow read: if member(); allow write: if admin(); }
 
     match /dp_reports/{id} {
