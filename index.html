@@ -1516,7 +1516,9 @@ const ckOdTxt=s=>s.od!==''&&s.od!=null?`${s.od}${s.odTol!==''&&s.odTol!=null?'±
 const rocDot=d=>{const [y,m,dd]=String(d||'').split('-');return y?`${+y-1911}.${m}.${dd}`:''};
 function ckNewRow(sub,size,m){const s=sub&&size?ckStdFor(sub,size)||{}:{},grp=grpOf(sub);
   const row={id:'r-'+uid(),sub,size:size||'',color:/^pvc/.test(sub)?'灰':'',std:{od:'',odTol:'',t:'',tPlus:'',tMinus:'',len:'',...s},val:{od:'',t:'',len:''},qty:'',inQty:'',brand:grp?CK_GRP[grp].brand:'',print:'',photos:[]};
-  row.print=ckPrint(sub,row.size,row.std.len);if(m){row.matId=m.id;const mm=recvM(m.id);row.inQty=mm?String(r2c(mm)):'';if(matBrand(m))row.brand=matBrand(m)}return row}
+  row.print=ckPrint(sub,row.size,row.std.len);if(m){row.matId=m.id;if(matBrand(m))row.brand=matBrand(m)}return row}
+/* 進場數量 m＝抽驗數量 × 標準長度（手動改過就不再自動換算） */
+function ckInQty(x){if(x.inQtyManual)return;const q=parseFloat(x.qty),L=parseFloat(x.std&&x.std.len);x.inQty=q>0&&L>0?String(r2c(q*L)):''}
 function ckNewOther(m){return {id:'r-'+uid(),matId:m&&m.id,name:m?m.name:'',spec:m?m.spec||'':'',std:{spec:m?m.spec||'':'',look:''},val:{spec:'',look:''},qty:'',inQty:m?`${fmtN(recvOf(m.id))}${m.unit||''}`:'',brand:m?matBrand(m):'',print:'',photos:[]}}
 function newCheck(m){const sub=ckType(m),grp=grpOf(sub);
   return {id:'ck-'+uid(),projectId:m.projectId,date:today(),grp:grp||'other',matName:grp?CK_STD[sub].name:m.name,brand:grp?(matBrand(m)||CK_GRP[grp].brand):matBrand(m),use:grp?CK_GRP[grp].use:(catOf(m)==='其他材料'?m.name:catOf(m)),loc:CK_LOC,
@@ -1552,7 +1554,7 @@ function viewCheck(id){
           <label>厚度 mm <span data-mk="t${n}">${mk(j.t)}</span>${f('val','t','實測厚度','decimal',j.t===false?'bad':'')}</label>
           <label>長度 cm <span data-mk="len${n}">${mk(j.len)}</span>${f('val','len','實測長度','decimal',j.len===false?'bad':'')}</label>
           <label>抽驗數量${t('qty','1','numeric')}</label>
-          <label>進場數量 m（照片用）${t('inQty','例：1800','decimal')}</label></div></div>
+          <label>進場數量 m（照片用，＝抽驗數量×長度）${t('inQty','自動換算','decimal')}</label></div></div>
         <div class="pwarn" data-pw="${n}" ${j.msg.length?'':'hidden'}>${j.msg.map(m=>'⚠ '+esc(m)).join('<br>')}</div>
         <div class="pextra"><label>廠牌${t('brand','南亞')}</label><label>外觀打印（管身印字，各管徑不同）<textarea data-rk="print" data-rn="${n}" rows="2">${v(x.print)}</textarea></label></div>`
       :`<div class="pgrid2"><div class="pcol"><span class="muted">標準</span><label>規格${f('std','spec','')}</label><label>外觀${f('std','look','')}</label></div>
@@ -1587,13 +1589,15 @@ function viewCheck(id){
     box.querySelector(`[data-rres="${n}"]`).innerHTML=rr?`<span class="chip ${rr==='pass'?'ok':'ng'}">${ckResTxt(rr)}</span>`:'';const w=box.querySelector(`[data-pw="${n}"]`);w.hidden=!j.msg.length;w.innerHTML=j.msg.map(m=>'⚠ '+esc(m)).join('<br>');
     box.querySelector(`[data-row="${n}"]`).classList.toggle('ng',rr==='fail');const r=ckRes(c);$('#ckChip').innerHTML=r?`<span class="chip ${r==='pass'?'ok':'ng'}">${ckResTxt(r)}</span>`:''};
   box.oninput=e=>{const el=e.target;if(el.dataset.ck){c[el.dataset.ck]=el.value;return}
-    if(el.dataset.rk){const x=c.rows[+el.dataset.rn],[g,k]=el.dataset.rk.split('.');if(k)x[g][k]=el.value;else x[g]=el.value;if(g==='val'||g==='std')refreshRow(+el.dataset.rn);if(g==='brand'||g==='print')ckMemSave(x)}};
+    if(el.dataset.rk){const x=c.rows[+el.dataset.rn],[g,k]=el.dataset.rk.split('.');if(k)x[g][k]=el.value;else x[g]=el.value;if(g==='val'||g==='std')refreshRow(+el.dataset.rn);
+      if(pipe&&(g==='qty'||el.dataset.rk==='std.len')){ckInQty(x);const iq=box.querySelector(`[data-rk="inQty"][data-rn="${el.dataset.rn}"]`);if(iq)iq.value=x.inQty}
+      if(g==='inQty')x.inQtyManual=el.value.trim()?1:0;if(g==='brand'||g==='print')ckMemSave(x)}};
   box.onchange=e=>{const el=e.target;
     if(el.dataset.cks==='matName'){c.matName=el.value;return}
     if(el.dataset.cks==='locSel'){c.loc=el.value==='其他'?'其他':CK_LOC;return re()}
     if(el.dataset.rs){const x=c.rows[+el.dataset.rn],k=el.dataset.rs;x[k]=el.value;
       if(k==='size'||k==='sub'){const s=ckStdFor(x.sub,x.size);if(k==='sub'&&!CK_STD[x.sub].sizes[x.size])x.size='';Object.assign(x.std,s||{od:'',odTol:'',t:'',tPlus:'',tMinus:'',len:''});const p=ckPrint(x.sub,x.size,x.std.len);if(p||!x.print||/R73045|R74826/.test(x.print))x.print=p;
-        const mm=ckMem()[x.sub+'|'+x.size];if(mm){if(mm.brand)x.brand=mm.brand;if(mm.print)x.print=mm.print;if(mm.color)x.color=mm.color}}
+        const mm=ckMem()[x.sub+'|'+x.size];if(mm){if(mm.brand)x.brand=mm.brand;if(mm.print)x.print=mm.print;if(mm.color)x.color=mm.color}ckInQty(x)}
       if(k==='color')ckMemSave(x);
       return re()}
     if(el.dataset.ckph){const x=c.rows[+el.dataset.rn],tag=el.dataset.ckph,fs=[...el.files];el.value='';ckAddPhotos(c,x,tag,fs).then(re)}};
