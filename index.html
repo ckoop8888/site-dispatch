@@ -900,17 +900,17 @@ function viewDay(date){
   $('#app').innerHTML=`
     <div class="datebar"><button class="btn" data-go="day/${addDay(date,-1)}">‹ 前一天</button><input type="date" id="dayPick" value="${date}"><button class="btn" data-go="day/${addDay(date,1)}">後一天 ›</button></div>
     ${ln?`<p class="muted" style="margin:0">📣 已於 ${fmtTs(ln.at)} 發布通知（${esc(ln.byName)}）</p>`:''}
-    ${list.length?(()=>{const grp=[['am','☀ 上午','#e0a030'],['pm','🌙 下午','#4a90d9'],['','全天','var(--muted)']];
+    ${(()=>{const grp=[['am','☀ 上午','#e0a030'],['pm','🌙 下午','#4a90d9'],['','全天','var(--muted)']];
       return grp.map(([k,name,col])=>{const g=list.filter(t=>(SHIFT_T[t.shift]?t.shift:'')===k).sort((a,b)=>(progOf(a.id)>=100)-(progOf(b.id)>=100));
         if(!g.length&&k==='')return '';const un=g.filter(t=>progOf(t.id)<100).length;
-        return `<section><p class="label"><span style="color:${col};font-weight:700">● ${name}</span>　<span class="muted">共 ${g.length} 項 · 未完成 ${un} · 已完成 ${g.length-un}</span></p><div class="list">${g.map(taskCard).join('')||'<div class="empty">此時段沒有派工</div>'}</div></section>`}).join('')})()
-      :`<div class="empty">${adm?'這天還沒有派工，按下方「新增派工」開始排程':'這天沒有已發布的派工'}</div>`}
+        return `<section><p class="label" style="display:flex;align-items:center;gap:8px"><span style="color:${col};font-weight:700">● ${name}</span><span class="muted grow">共 ${g.length} 項 · 未完成 ${un} · 已完成 ${g.length-un}</span>${adm?`<button class="btn small" data-addshift="${k}">＋ 新增${SHIFT_T[k]||'全天'}派工</button>`:''}</p><div class="list">${g.map(taskCard).join('')||`<div class="empty">${adm?'此時段沒有派工':'此時段沒有已發布的派工'}</div>`}</div></section>`}).join('')})()}
     ${adm&&date>=today()?`<button class="btn small" id="copyPrev" style="align-self:flex-start">複製前一天派工（未完成項目）</button>`:''}`;
   $('#dayPick').onchange=e=>e.target.value&&go('day/'+e.target.value);
   if(adm){
     const n=drafts.length,canPub=n||changed;
     setBar(`<button class="btn" id="addTask">＋ 新增派工</button><span class="grow">${n&&!autoDue(date)?`<span class="muted" style="font-size:12px">未發布的草稿將於 ${dLabel(addDay(date,-1)).replace(/（.*?）$/,'')} 17:00 自動發布</span>`:''}</span>${canPub?`<button class="btn primary" id="pubBtn">📣 ${n?`發布 ${n} 項並通知全員`:'排程異動，再次通知'}</button>`:list.length?'<span class="muted">已全部發布</span>':''}`);
     $('#addTask').onclick=()=>openTask(null,date);
+    document.querySelectorAll('[data-addshift]').forEach(b=>b.onclick=()=>openTask(null,date,b.dataset.addshift));
     if($('#pubBtn'))$('#pubBtn').onclick=()=>publish(date);
     if($('#copyPrev'))$('#copyPrev').onclick=()=>copyPrev(date);
   }else setBar('');
@@ -947,12 +947,12 @@ $('#pubClose').onclick=()=>$('#pubDlg').close();
 
 /* ----- 派工單編輯 ----- */
 let editTask=null;
-function openTask(t,date){
+function openTask(t,date,shift){
   if(!canDispatch())return toast('只有管理者或協作者可以編輯派工');
   editTask=t;const f=$('#taskForm');
   $('#taskDlgT').textContent=t?'編輯派工':'新增派工';
   f.date.value=t?t.date:date;{const fl=FLOORS[curProj]||[];const m=t&&fl.find(x=>t.loc===x||String(t.loc||'').startsWith(x+' '));f.floor.innerHTML='<option value="">請選擇樓層</option>'+[...fl,'全區','其他'].map(x=>`<option>${x}</option>`).join('');f.floor.value=t?(t.floor||m||(t.loc?'其他':'')):'';
-    const sp=t?(t.floor!=null?t.space||'':(m?t.loc.slice(m.length).trim():t.loc||'')):'';f.pos.value=t?t.pos||'':'';posAuto=false;drawSpace(sp)}f.work.value=t?t.work:'';f.headsTw.value=t?(t.headsTw!=null?(t.headsTw||''):(t.heads||'')):'';f.headsFw.value=t&&t.headsFw||'';f.note.value=t?t.note||'':'';f.shift.value=t&&t.shift||'';
+    const sp=t?(t.floor!=null?t.space||'':(m?t.loc.slice(m.length).trim():t.loc||'')):'';f.pos.value=t?t.pos||'':'';posAuto=false;drawSpace(sp)}f.work.value=t?t.work:'';f.headsTw.value=t?(t.headsTw!=null?(t.headsTw||''):(t.heads||'')):'';f.headsFw.value=t&&t.headsFw||'';f.note.value=t?t.note||'':'';f.shift.value=t?(t.shift||''):(shift||'');
   $('#taskDel').hidden=!t;
   const crews=[...new Set([...S.tasks.map(x=>x.extra),...S.members.map(x=>[x.crew,x.name].filter(Boolean).join(' '))].filter(Boolean))];
   $('#crewList').innerHTML=crews.map(c=>`<option value="${esc(c)}">`).join('');
