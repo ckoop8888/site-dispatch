@@ -559,6 +559,7 @@ const IDB={
   all(s){return new Promise((res,rej)=>{const q=this.db.transaction(s).objectStore(s).getAll();q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})},
   get(s,id){return new Promise((res,rej)=>{const q=this.db.transaction(s).objectStore(s).get(id);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})},
   put(s,v){return new Promise((res,rej)=>{const t=this.db.transaction(s,'readwrite');t.objectStore(s).put(v);t.oncomplete=res;t.onerror=()=>rej(t.error)})},
+  keys(s){return new Promise((res,rej)=>{const q=this.db.transaction(s).objectStore(s).getAllKeys();q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})},
   del(s,id){return new Promise((res,rej)=>{const t=this.db.transaction(s,'readwrite');t.objectStore(s).delete(id);t.oncomplete=res;t.onerror=()=>rej(t.error)})}
 };
 /* 只能新增、不能修改刪除的資料（回報、進場、通知） */
@@ -583,10 +584,14 @@ async function setDeleted(col,x,del){
   splitDel(col);
 }
 async function softDelete(col,x){
-  let n=0;if(col==='tasks')for(const r of S.reports.filter(r=>r.taskId===x.id)){await setDeleted('reports',r,true);n++}
-  await setDeleted(col,x,true);toast(`已移到刪除暫存區（保留 ${TRASH_DAYS} 天）${n?`，含 ${n} 筆回報`:''}`)}
+  let n=0,nd=0;if(col==='tasks')for(const r of S.reports.filter(r=>r.taskId===x.id)){await setDeleted('reports',r,true);n++}
+  if(col==='materials')for(const d of S.deliveries.filter(d=>matOnlyDeliv(d,x.id))){await setDeleted('deliveries',d,true);nd++}
+  await setDeleted(col,x,true);toast(`已移到刪除暫存區（保留 ${TRASH_DAYS} 天）${n?`，含 ${n} 筆回報`:''}${nd?`，含 ${nd} 筆進場紀錄`:''}`)}
+/* 進場紀錄只含此品項（刪除品項時一併刪除） */
+const matOnlyDeliv=(d,id)=>(d.lines||[]).length&&(d.lines||[]).every(l=>l.matId===id);
 async function restoreDel(col,x){
   if(col==='tasks')for(const r of TR.reports.filter(r=>r.taskId===x.id))await setDeleted('reports',r,false);
+  if(col==='materials')for(const d of TR.deliveries.filter(d=>matOnlyDeliv(d,x.id)))await setDeleted('deliveries',d,false);
   await setDeleted(col,x,false);toast('已復原')}
 let purging=false;
 async function purgeTrash(){if(purging||(Cloud.on&&Cloud.state!=='synced'))return;purging=true;
@@ -1488,7 +1493,7 @@ const CK_STD={
   gi6445:{cns:'CNS 6445',sub:'CNS6445',name:'鍍鋅鋼管CNS 6445',sizes:{'1/2':[21.7,0.5,2.8],'3/4':[27.2,0.5,2.8],'1':[34.0,0.5,3.2],'1-1/4':[42.7,0.5,3.5],'1-1/2':[48.6,0.5,3.5],'2':[60.5,0.5,3.8],'2-1/2':[76.3,0.7,4.2],'3':[89.1,0.8,4.2],'3-1/2':[101.6,0.8,4.2],'4':[114.3,0.8,4.5],'5':[139.8,0.8,4.5],'6':[165.2,0.8,5.0],'8':[216.3,1.0,5.8],'10':[267.4,1.3,6.6],'12':[318.5,1.5,6.9]}},
   gi4626:{cns:'CNS 4626',sub:'CNS4626',name:'鍍鋅鋼管CNS 4626',sizes:{'1/2':[21.7,2.8],'3/4':[27.2,2.9],'1':[34.0,3.4],'1-1/4':[42.7,3.6],'1-1/2':[48.6,3.7],'2':[60.5,3.9],'2-1/2':[76.3,5.2],'3':[89.1,5.5],'3-1/2':[101.6,5.7],'4':[114.3,6.0],'5':[139.8,6.6],'6':[165.2,7.1],'8':[216.3,8.2],'10':[267.4,9.3],'12':[318.5,10.3]}},
   hdpe:{cns:'EN 1519',sub:'HDPE',name:'虹吸排水HDPE管',sizes:{'56':[56,3],'63':[63,3],'75':[75,3],'90':[90,3.5],'110':[110,4.3],'160':[160,6.2]}},
-  emt:{cns:'JIS C 8305',sub:'EMT',name:'EMT管',sizes:{'E19':[19.1,0.15,1.2],'E25':[25.4,0.15,1.2],'E31':[31.8,0.15,1.4],'E39':[38.1,0.15,1.4],'E51':[50.8,0.15,1.4],'E63':[63.5,0.25,1.6],'E75':[76.2,0.25,1.8]}}};   /* EMT：JIS C 8305:2019 表4 外徑許容差（E19～E51 ±0.15、E63／E75 ±0.25）；厚度未規定許容差，只記錄 */
+  emt:{cns:'CNS 2606',sub:'EMT',name:'EMT管',sizes:{'E19':[19.1,0.15,1.2],'E25':[25.4,0.15,1.2],'E31':[31.8,0.15,1.4],'E39':[38.1,0.15,1.4],'E51':[50.8,0.15,1.4],'E63':[63.5,0.25,1.6],'E75':[76.2,0.25,1.8]}}};   /* EMT：JIS C 8305:2019 表4 外徑許容差（E19～E51 ±0.15、E63／E75 ±0.25）；厚度未規定許容差，只記錄 */
 const CK_GRP={pvc:{subs:['pvcA','pvcB','pvcE'],cat:'PVC管',brand:'南亞',use:'PVC管'},gi:{subs:['gi6445','gi4626'],cat:'鍍鋅鋼管',brand:'高興昌',use:'鍍鋅鋼管'},hdpe:{subs:['hdpe'],cat:'虹吸排水HDPE管',brand:'VALSIR',use:'虹吸排水管'},emt:{subs:['emt'],cat:'EMT管',brand:'鑫陽',use:'EMT管'}};
 const grpOf=sub=>Object.keys(CK_GRP).find(g=>CK_GRP[g].subs.includes(sub))||'';
 const CK_NOM={pvcE:{'1/2':16,'3/4':20,'1':28,'1-1/4':35,'1-1/2':41,'2':52,'2-1/2':65,'3':80,'4':100,'5':125,'6':150,'8':200},
@@ -1568,7 +1573,7 @@ function viewCheck(id){
         :`<b class="grow">${esc(x.name)} <span class="muted">${esc(x.spec||'')}</span></b>`}
         <span class="grow"></span><span data-rres="${n}">${rr?`<span class="chip ${rr==='pass'?'ok':'ng'}">${ckResTxt(rr)}</span>`:''}</span>
         <button type="button" class="btn small danger" data-rdel="${n}">刪除</button></div>
-      ${pipe?`<div class="pgrid2"><div class="pcol"><span class="muted">標準值${x.sub==='emt'?'（JIS C 8305；厚度無許容差，只記錄）':''}</span>
+      ${pipe?`<div class="pgrid2"><div class="pcol"><span class="muted">標準值${x.sub==='emt'?'（CNS 2606；厚度無許容差，只記錄）':''}</span>
           <label>外徑 mm<div class="pm">${f('std','od','')}<i>±</i>${f('std','odTol','')}</div></label>
           <label>厚度 mm<div class="pm">${f('std','t','')}<i>+</i>${f('std','tPlus','不規定')}<i>−</i>${f('std','tMinus','0')}</div></label>
           <label>長度 M${f('std','len','4')}</label></div>
@@ -1646,16 +1651,39 @@ function viewCheck(id){
   if($('#ckDel'))$('#ckDel').onclick=async()=>{if(!confirm('刪除這筆自檢資料？'))return;await removeDoc('checks',c.id);ckDraft=null;toast('已刪除');go(c._from?'matitem/'+c._from:'mat')};
 }
 /* 舊自檢照片：偵測底部灰色說明條（黃色時間字），有則裁掉另存（照片集合只能新增，改用新 id） */
-async function ckUnband(c){const todo=[];for(const x of c.rows||[])for(const p of x.photos||[])if(!p.nb)todo.push(p);if(!todo.length)return false;let ch=false;
-  for(const p of todo){const d=await getPhoto(p.id);if(!d)continue;const im=await new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=d});if(!im){continue}
-    const w=im.naturalWidth,h=im.naturalHeight,fs=Math.max(16,Math.round(Math.min(w,h)/26)),bh=Math.ceil(fs*1.35*2+fs*1.2);
-    const cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');g.drawImage(im,0,0);
-    const y0=h-bh+Math.round(fs*.6),dt=g.getImageData(0,y0,Math.min(w,Math.round(fs*12)),Math.round(fs*1.1)).data;let yel=0,n=dt.length/4;
-    for(let i=0;i<dt.length;i+=4){const R=dt[i],G=dt[i+1],B=dt[i+2];if(R>215&&G>170&&B<140&&R-B>90)yel++}
-    if(yel/n>0.01&&h>bh*2){const o=document.createElement('canvas');o.width=w;o.height=h-bh;o.getContext('2d').drawImage(im,0,0);const nid='ckp-'+uid();await savePhoto(nid,o.toDataURL('image/jpeg',.82));p.id=nid}
-    p.nb=1;ch=true}
+/* 舊照片底部灰色說明條：半透明黑底（整條變暗）＋黃色時間字，兩者都符合才裁切；裁切時保留原照片 id（orig）可復原 */
+const ckImg=d=>new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=d});
+const ckBandH=(w,h)=>{const fs=Math.max(16,Math.round(Math.min(w,h)/26));return {fs,bh:Math.ceil(fs*1.35*2+fs*1.2)}};
+function ckHasBand(im){const w=im.naturalWidth,h=im.naturalHeight,{fs,bh}=ckBandH(w,h);if(h<=bh*2)return false;
+  const cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');g.drawImage(im,0,0);
+  const dt=g.getImageData(0,h-bh+Math.round(fs*.6),Math.min(w,Math.round(fs*12)),Math.round(fs*1.1)).data;let yel=0;
+  for(let i=0;i<dt.length;i+=4){const R=dt[i],G=dt[i+1],B=dt[i+2];if(R>215&&G>170&&B<140&&R-B>90)yel++}
+  if(yel/(dt.length/4)<=0.01)return false;
+  /* 條帶上緣：上方 2px 與下方 2px 逐欄比較亮度，條帶內約為上方的 0.42 倍 */
+  const y=h-bh,A=g.getImageData(0,y-4,w,2).data,Bd=g.getImageData(0,y+2,w,2).data,L=(d,i)=>d[i]*.3+d[i+1]*.59+d[i+2]*.11;let ok=0,cnt=0;
+  for(let x=Math.round(fs*13);x<w;x+=3){const i=x*4,a=(L(A,i)+L(A,i+w*4))/2,b=(L(Bd,i)+L(Bd,i+w*4))/2;if(a<25)continue;cnt++;const r=b/a;if(r>.3&&r<.58)ok++}
+  return cnt>20&&ok/cnt>.8}
+function ckSame(a,b){/* 比對兩張照片上方區域是否相同（縮小後平均差） */const W=48,H=24,sh=Math.min(a.naturalHeight,b.naturalHeight)*.5,f=im=>{const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').drawImage(im,0,0,im.naturalWidth,sh,0,0,W,H);return c.getContext('2d').getImageData(0,0,W,H).data};
+  const x=f(a),y=f(b);let d=0;for(let i=0;i<x.length;i+=4)d+=Math.abs(x[i]-y[i])+Math.abs(x[i+1]-y[i+1])+Math.abs(x[i+2]-y[i+2]);return d/(W*H*3)<12}
+async function ckUnband(c){let ch=false,pool=null;
+  for(const x of c.rows||[])for(const p of x.photos||[]){
+    if(!p.nb){const d=await getPhoto(p.id);if(!d)continue;const im=await ckImg(d);if(!im)continue;
+      if(ckHasBand(im)){const w=im.naturalWidth,h=im.naturalHeight,{bh}=ckBandH(w,h),o=document.createElement('canvas');o.width=w;o.height=h-bh;o.getContext('2d').drawImage(im,0,0);
+        const nid='ckp-'+uid();await savePhoto(nid,o.toDataURL('image/jpeg',.82));p.orig=p.id;p.id=nid}
+      p.nb=1;p.rv=1;ch=true;continue}
+    if(p.rv)continue;
+    /* 先前版本誤裁（例如黃色捲尺被當成時間字）：找回原照片，原照片沒有灰色條就換回 */
+    if(p.orig){const d=await getPhoto(p.orig),im=d&&await ckImg(d);if(im&&!ckHasBand(im)){p.id=p.orig;delete p.orig}p.rv=1;ch=true;continue}
+    if(!pool){const used=new Set();for(const k of S.checks)for(const r of k.rows||[])for(const q of r.photos||[]){used.add(q.id);if(q.orig)used.add(q.orig)}
+      for(const r of c.rows||[])for(const q of r.photos||[])used.add(q.id);
+      pool=[];for(const id of await IDB.keys('photos').catch(()=>[]))if(String(id).startsWith('ckp-')&&!used.has(id))pool.push({id})}
+    const d=await getPhoto(p.id),im=d&&await ckImg(d);if(!im)continue;const w=im.naturalWidth,h=im.naturalHeight;
+    for(const q of pool){if(q.used)continue;if(q.im===undefined){const r=await IDB.get('photos',q.id).catch(()=>null);q.im=r?await ckImg(r.data):null}
+      const o=q.im;if(!o||o.naturalWidth!==w||o.naturalHeight<=h)continue;if(o.naturalHeight-ckBandH(w,o.naturalHeight).bh!==h)continue;if(!ckSame(o,im))continue;
+      q.used=1;if(!ckHasBand(o))p.id=q.id;else p.orig=q.id;break}
+    p.rv=1;ch=true}
   if(ch){const y=JSON.parse(JSON.stringify(c));delete y._new;delete y._from;delete y._dirty;await save('checks',y)}return ch}
-async function ckAddPhotos(c,x,tag,files){for(const f of files){try{const at=Date.now(),data=await stampPhoto(f,[]);/* 自檢照片不加灰色說明條 */const pid='ckp-'+uid();await savePhoto(pid,data);x.photos.push({id:pid,tag,at,nb:1})}catch(e){toast(e.message||'照片無法讀取')}}}
+async function ckAddPhotos(c,x,tag,files){for(const f of files){try{const at=Date.now(),data=await stampPhoto(f,[]);/* 自檢照片不加灰色說明條 */const pid='ckp-'+uid();await savePhoto(pid,data);x.photos.push({id:pid,tag,at,nb:1,rv:1})}catch(e){toast(e.message||'照片無法讀取')}}}
 async function ckSaveNow(c,stay){const x=JSON.parse(JSON.stringify(c)),from=c._from;delete x._new;delete x._from;delete x._dirty;await save('checks',x);toast('已儲存');
   ckDraft={...x,_from:from};if(c._new)go('chk/'+x.id);else{delete c._dirty;const st=$('#ckState');if(st)st.textContent=c.status==='done'?'已儲存':'填寫中'}}
 /* ----- 匯出 Word：填入 tpl/ 範本（比照宿舍材料進場檢查表、照片貼附表） ----- */
@@ -1914,7 +1942,7 @@ function openMat(m){editMat=m;const f=$('#matForm');$('#matDlgT').textContent=m?
   delete $('#nameSel').dataset.other;delete $('#specSel').dataset.other;
   f.cat.onchange=()=>{const nm=f.name.value.trim();if(MAT_CATALOG.some(x=>x.name===nm&&x.cat!==f.cat.value)){f.name.value='';f.spec.value=''}au();lists();fill()};f.name.oninput=()=>{au();lists();fill()};lists();f.sys.onchange=()=>{f.sys.dataset.touched='1';drawCats();fill()};f.brand.oninput=()=>{delete f.brand.dataset.auto};delete f.brand.dataset.auto;for(const k of ['unit','alias']){f[k].oninput=()=>{delete f[k].dataset.auto;updLen()};delete f[k].dataset.auto}f.qty.oninput=updLen;f.len.oninput=()=>{delete f.len.dataset.auto;updLen()};delete f.len.dataset.auto;f.spec.addEventListener('input',updLen);delete f.sys.dataset.touched;
   f.qty.value='';f.len.value=m&&m.len||'';$('#matMore').innerHTML='';$('#matMoreBox').hidden=!!m;$('#matQtyL').textContent=m?'再進場數量（加到已進場）':'進場數量';for(const k of ['name','spec','unit','alias','brand'])f[k].value=m?(m[k]??''):'';f.cat.value=m?catOf(m):'其他材料';
-  $('#matDel').hidden=!m||S.deliveries.some(d=>(d.lines||[]).some(l=>l.matId===m.id));{const fb=FIXED_BRAND[f.cat.value];if(fb){f.brand.value=fb;f.brand.dataset.auto='1'}f.brand.readOnly=!!fb;drawCats(!!m);lists();syncBrand();drawMSys();updLen()}$('#matDlg').showModal()}
+  $('#matDel').hidden=!m;{const fb=FIXED_BRAND[f.cat.value];if(fb){f.brand.value=fb;f.brand.dataset.auto='1'}f.brand.readOnly=!!fb;drawCats(!!m);lists();syncBrand();drawMSys();updLen()}$('#matDlg').showModal()}
 $('#matAddRow').onclick=()=>{const f=$('#matForm'),rows=[...$('#matMore').children],last=rows[rows.length-1];
   const pv=last?{n:last.querySelector('.mn').value,u:last.querySelector('.mu').value,l:last.querySelector('.ml').value}:{n:f.name.value,u:f.unit.value,l:f.len.value};   // 預設沿用上一列品名、單位（常見：同管材不同管徑）
   const d=document.createElement('div');d.className='mrow';
@@ -1951,7 +1979,8 @@ $('#matForm').addEventListener('submit',async e=>{if(!e.submitter||e.submitter.v
     if(!x.updated)await save('materials',x);n++;ln(x,num(d.querySelector('.mq').value))}
   if(lines.length)await save('deliveries',{id:uid(),projectId:m.projectId,at:Date.now(),byName:me().name,supplier:m.brand||'',docNo:'',docDate:today(),manual:true,lines});
   toast(lines.length?`已儲存 ${n} 個品項，登錄進場 ${lines.length} 項`:`已儲存 ${n} 個品項`);render()});
-$('#matDel').onclick=async()=>{if(!editMat||!confirm('刪除此品項？'))return;$('#matDlg').close('cancel');await softDelete('materials',editMat);go('mat')};
+$('#matDel').onclick=async()=>{if(!editMat)return;const nd=S.deliveries.filter(d=>matOnlyDeliv(d,editMat.id)).length;
+  if(!confirm(`刪除「${editMat.name}${editMat.spec?' '+editMat.spec:''}」？${nd?`\n此品項有 ${nd} 筆進場紀錄，會一併移到刪除暫存區。`:''}\n7 天內可在刪除暫存區復原。`))return;$('#matDlg').close('cancel');await softDelete('materials',editMat);go('mat')};
 
 /* ----- 工程人員 ----- */
 const TITLES=['經理','副理','主任','副主任','工程師','組長','領班','班長','管理員','助理'],SYSTEMS=['電氣','空調','給排水','弱電','消防'];
