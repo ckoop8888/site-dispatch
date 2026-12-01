@@ -1425,8 +1425,10 @@ function viewMatItem(id){
   if($('#editMat'))$('#editMat').onclick=()=>openMat(m);
   setBar(`<span class="grow"></span><label class="btn primary" for="docIn">📷 拍出貨單</label>`);
 }
+const canInsp=()=>isCollab()||isAdder();   // 新增者可送出查驗回報，但不能回復未查驗
 async function updateDeliv(d,fields){
-  if(!isCollab())return toast('只有管理者或協作者可以標示查驗');
+  if(!canInsp())return toast('只有管理者、協作者或新增者可以標示查驗');
+  if(fields.inspected===false&&!isCollab())return toast('新增者不能回復為未查驗');
   Object.assign(d,fields);await IDB.put('deliveries',d);
   if(Cloud.on)Cloud.col('deliveries').doc(d.id).update(clean(fields)).catch(e=>{Cloud.fail(e);
     if(e.code==='permission-denied')alert('查驗結果沒有存到雲端，畫面會退回原狀態。\n\n原因：Firebase 雲端規則尚未更新，目前不允許修改進場紀錄。\n請管理者到 Firebase 主控台 → Firestore →「規則」，貼上 GitHub 上最新的 firestore.rules 並按「發布」，再重新查驗。')});
@@ -1440,8 +1442,8 @@ function viewDeliv(id){
       ${d.photo?`<img class="docimg" data-ph="${d.photo}" data-view="${d.photo}" alt="出貨單" style="margin-top:10px">`:'<div class="muted" style="margin-top:8px">（新增品項時手動登錄，沒有出貨單照片）</div>'}
     </section>
     <section class="panel"><div class="row"><b class="grow">材料查驗</b>${inspChip(d)}</div>
-      ${d.inspected?`<div style="margin-top:6px">${d.inspResult?`<div style="font-size:18px;font-weight:800;color:var(--${d.inspResult==='fail'?'ng':'ok'})">${d.inspResult==='fail'?'❌ 已查驗　不合格':'✅ 已查驗　合格'}</div>`:''}<b class="num">查驗時間：${fmtTs(d.inspOn||d.inspAt).slice(0,16)}</b><div class="muted">${esc(d.inspBy||'')} 於 ${fmtTs(d.inspAt).slice(0,16)} 標示${d.inspNote?`<br>備註：${esc(d.inspNote)}`:''}</div></div>`:`<div class="muted" style="margin-top:6px">尚未查驗。查驗完成後由管理者或協作者標示。</div>`}
-      ${isCollab()?`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:8px">${d.inspected?'<button class="btn small" id="doInsp">✏️ 修改查驗回報</button><button class="btn small danger" id="uninsp">↩ 回復未查驗</button>':'<button class="btn small ok" id="doInsp">查驗回報</button>'}</div>
+      ${d.inspected?`<div style="margin-top:6px">${d.inspResult?`<div style="font-size:18px;font-weight:800;color:var(--${d.inspResult==='fail'?'ng':'ok'})">${d.inspResult==='fail'?'❌ 已查驗　不合格':'✅ 已查驗　合格'}</div>`:''}<b class="num">查驗時間：${fmtTs(d.inspOn||d.inspAt).slice(0,16)}</b><div class="muted">${esc(d.inspBy||'')} 於 ${fmtTs(d.inspAt).slice(0,16)} 標示${d.inspNote?`<br>備註：${esc(d.inspNote)}`:''}</div></div>`:`<div class="muted" style="margin-top:6px">尚未查驗。查驗完成後由管理者、協作者或新增者標示。</div>`}
+      ${canInsp()?`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:8px">${d.inspected?'<button class="btn small" id="doInsp">✏️ 修改查驗回報</button>'+(isCollab()?'<button class="btn small danger" id="uninsp">↩ 回復未查驗</button>':''):'<button class="btn small ok" id="doInsp">查驗回報</button>'}</div>
       <form id="inspForm" hidden style="margin-top:10px;display:grid;gap:8px">
         <div class="fields"><label class="field"><span>查驗日期</span><input type="date" name="d" required></label><label class="field"><span>查驗時間</span><input type="time" name="t" required></label></div>
         <label class="field"><span>備註（選填，例：查驗表編號、合格）</span><input type="text" name="note"></label>

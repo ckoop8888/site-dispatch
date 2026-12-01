@@ -89,6 +89,9 @@ service cloud.firestore {
       allow create: if member() && stamped();
       // 材料查驗：管理者、協作者可送出查驗回報（合格／不合格、查驗日期時間、備註）或回復未查驗；進場內容不可改
       allow update: if collab() && changedOnly(['inspected', 'inspResult', 'inspOn', 'inspBy', 'inspByEmail', 'inspAt', 'inspNote']);
+      // 新增者：可送出或修改查驗回報，但存檔後必須是「已查驗」（不能回復未查驗）
+      allow update: if adder() && changedOnly(['inspected', 'inspResult', 'inspOn', 'inspBy', 'inspByEmail', 'inspAt', 'inspNote'])
+        && request.resource.data.inspected == true;
       // 刪除暫存區：管理者刪除時先標記，7 天內可復原
       allow update: if admin() && changedOnly(['deleted', 'deletedBy']);
       allow delete: if admin();
