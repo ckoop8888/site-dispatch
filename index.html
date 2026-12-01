@@ -183,7 +183,7 @@ textarea{min-height:72px;resize:vertical}
 .dhead{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;border:1.5px solid var(--c);background:color-mix(in srgb,var(--c) 16%,var(--surface));color:var(--c);font-weight:800;font-size:14px}
 .dhead b{background:var(--c);color:#fff;border-radius:999px;padding:0 7px;font-size:12px;line-height:1.6}
 .preview{display:flex;flex-direction:column;align-items:center;gap:0}
-.preview .sheet{background:#fff;color:#000;margin:0 auto 18px;box-shadow:0 1px 6px rgba(0,0,0,.25);width:210mm;max-width:100%;padding:10mm;overflow-x:auto;font-family:"DFKai-SB","BiauKai","標楷體","Microsoft JhengHei",serif;font-size:11pt;line-height:1.35;box-sizing:border-box}
+.preview{overflow-x:hidden}.preview .sheet{background:#fff;color:#000;margin:0 auto 18px;box-shadow:0 1px 6px rgba(0,0,0,.25);width:210mm;min-height:297mm;flex:none;padding:10mm;overflow:hidden;font-family:"DFKai-SB","BiauKai","標楷體","Microsoft JhengHei",serif;font-size:11pt;line-height:1.35;box-sizing:border-box}
 .csheet .ctop{text-align:center;font-size:12pt}.csheet h3{text-align:center;margin:2mm 0;font-size:15pt}.csheet .cno{text-align:right;margin-bottom:2mm}
 .ctab{width:100%;border-collapse:collapse;table-layout:fixed}.ctab td{border:1px solid #000;padding:3px 5px;vertical-align:middle;font-size:10.5pt}.ctab .k,.ctab .c{text-align:center}.ctab .small{font-size:9.5pt}
 .csign{display:flex;justify-content:space-between;margin-top:3mm;padding:0 3mm}
@@ -200,7 +200,7 @@ textarea{min-height:72px;resize:vertical}
 .dph td{border:1px solid #000;padding:1px 5px;font-size:10pt;vertical-align:middle;line-height:1.25;text-align:center}.dph .dimg{padding:1px;height:76mm}.dph .dimg img{width:100%;height:75mm;display:block}
 .dph .dk,.dph .dv{height:6mm}.dph .ddesc{text-align:left;vertical-align:top;height:40mm}
 @media print{@page{size:A4 portrait;margin:10mm}body{background:#fff!important}body *{visibility:hidden}#ckPrev,#ckPrev *{visibility:visible}#ckPrev{position:absolute;left:0;top:0;width:100%}
-  #ckPrev .phmv{display:none!important}#ckPrev .sheet{box-shadow:none;margin:0;padding:0;width:auto;page-break-after:always;break-after:page}#ckPrev .sheet:last-child{page-break-after:auto;break-after:auto}#ckPrev tr{break-inside:avoid}}
+  #ckPrev .phmv{display:none!important}#ckPrev .sheet{box-shadow:none;margin:0;padding:0;width:auto;min-height:0;zoom:1!important;page-break-after:always;break-after:page}#ckPrev .sheet:last-child{page-break-after:auto;break-after:auto}#ckPrev tr{break-inside:avoid}}
 .ckbase{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
 .prow{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:10px;margin:0 0 10px}.prow.ng{border-color:var(--ng)}
 .prow-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}.prow-h .num{background:#5b8def;color:#fff;border-radius:6px;padding:2px 8px}.prow-h select{width:auto}
@@ -317,7 +317,8 @@ dialog::backdrop{background:rgba(10,20,28,.55)}
 .dlg h2{margin:0;font-size:18px}
 .mtr{margin:-4px 0 10px;padding:8px 12px;border-radius:8px;background:color-mix(in srgb,var(--ok) 12%,var(--surface));color:var(--ok);font-weight:700}
 .btn.nw{white-space:nowrap}
-.btn .sm{display:none}
+.btn .sm{display:none}.show-sm{display:none}
+@media (max-width:560px){.hide-sm{display:none!important}.show-sm{display:block}}
 @media (max-width:560px){.btn .lg{display:none}.btn .sm{display:inline}}
 .pick2{display:flex;gap:8px}
 .cpick{position:relative;flex:1;min-width:0}
@@ -1733,8 +1734,11 @@ async function viewCheckPrint(id){const c0=S.checks.find(x=>x.id===id);if(!c0)re
   const srcs={};$('#app').innerHTML='<div class="empty">載入照片中…</div>';
   for(const {p} of ckPhotoList(c))srcs[p.id]=await getPhoto(p.id);
   if(location.hash!=='#ckprint/'+id)return;
-  const draw=()=>{$('#app').innerHTML=`<div class="preview" id="ckPrev">${ckSheetHTML(c)}${ckPhotoPagesHTML(c,srcs)}</div>`;$('#ckPrev').onclick=onPrev};
-  setBar(`<span class="grow muted">照片右上 ▲▼ 可調整順序</span><button class="btn" data-ckexp="check">📄 檢查表 Word</button><button class="btn" data-ckexp="photo">🖼 照片 Word</button><button class="btn primary" id="ckDoPrint">🖨 列印／存 PDF</button>`);
+  /* 表單一律以 A4（210×297mm）顯示，螢幕較窄時等比例縮小 */
+  const fitA4=()=>{const v=$('#ckPrev');if(!v)return;const k=Math.min(1,(v.clientWidth-4)/794);v.querySelectorAll('.sheet').forEach(x=>x.style.zoom=k<1?k:'')};
+  const draw=()=>{$('#app').innerHTML=`<div class="preview" id="ckPrev">${ckSheetHTML(c)}${ckPhotoPagesHTML(c,srcs)}</div>`;$('#ckPrev').onclick=onPrev;fitA4()};
+  window.onresize=()=>{if(location.hash.startsWith('#ckprint/'))fitA4()};
+  setBar(`<span class="grow muted hide-sm">照片右上 ▲▼ 可調整順序</span><span class="grow show-sm"></span><button class="btn nw" data-ckexp="check"><span class="lg">📄 檢查表 Word</span><span class="sm">📄 檢查表</span></button><button class="btn nw" data-ckexp="photo"><span class="lg">🖼 照片 Word</span><span class="sm">🖼 照片</span></button><button class="btn primary nw" id="ckDoPrint"><span class="lg">🖨 列印／存 PDF</span><span class="sm">🖨 列印</span></button>`);
   $('#ckDoPrint').onclick=()=>window.print();
   document.querySelectorAll('#savebar [data-ckexp]').forEach(b=>b.onclick=()=>ckExport(c,b.dataset.ckexp));
   async function onPrev(e){const m=e.target.closest('[data-cmv]'),f=e.target.closest('[data-cfit]');if(!m&&!f)return;
