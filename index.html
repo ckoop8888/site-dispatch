@@ -209,7 +209,7 @@ textarea{min-height:72px;resize:vertical}
 .pcol .pm{display:flex;align-items:center;gap:4px}.pcol .pm i{font-style:normal}.pcol .pm input{min-width:0}
 input.bad{border-color:var(--ng)!important;color:var(--ng)}.pwarn{color:var(--ng);font-size:13px;margin-top:6px}
 .pextra{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:8px}.pextra label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--ink-2)}@media (max-width:560px){.pextra{grid-template-columns:1fr}}
-.prow .fld{margin-top:8px;font-size:13px;color:var(--ink-2)}.prow .phs{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.prow .ph{position:relative;text-align:center}.prow .ph img{width:96px;height:72px;object-fit:cover;border-radius:6px;cursor:zoom-in;display:block}.prow .ph b{font-size:11px}
+.prow .fld{margin-top:8px;font-size:13px;color:var(--ink-2)}.prow .phs{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.prow .ph{position:relative;text-align:center}.prow .ph img{width:96px;height:72px;object-fit:cover;border-radius:6px;cursor:grab;display:block;-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}.prow .ph.dropon img{outline:3px solid var(--accent);outline-offset:1px}.prow .ph b{font-size:11px}
 .prow .phdel{position:absolute;top:2px;right:2px;border:0;border-radius:50%;width:22px;height:22px;background:rgba(0,0,0,.6);color:#fff;cursor:pointer}
 .prow .opts{display:flex;gap:6px;flex-wrap:wrap}.prow.dropon{outline:2px dashed var(--accent);outline-offset:2px}.prow .opt.dropon{background:var(--accent);color:#fff;border-color:var(--accent)}.prow .opt{border:1px dashed var(--line);border-radius:999px;padding:4px 10px;cursor:pointer;font-size:13px;color:var(--ink)}
 .ckgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.ckgrid label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink-2)}
@@ -1567,6 +1567,25 @@ function newCheck(m){const sub=ckType(m),grp=grpOf(sub);
 /* 品項明細列出包含此品項的自檢 */
 const checksOf=mid=>{const m=S.materials.find(x=>x.id===mid)||{},sub=ckType(m),sz=sub?ckSize(sub,m.spec):'';
   return S.checks.filter(c=>c.projectId===m.projectId&&(c.rows||[]).some(r=>r.matId===mid||(sub&&r.sub===sub&&r.size===sz))).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.at-a.at)};
+/* 照片拖曳換位置：拖到另一張照片＝兩張互換（項目名稱不動）；拖到「＋外徑」等按鈕＝改成該項目。滑鼠直接拖，手機長按約 0.4 秒後拖 */
+let ckDr=null,ckDragCtx=null;
+function ckDragEnd(){if(!ckDr)return;ckDr.g&&ckDr.g.remove();document.querySelectorAll('.dropon').forEach(x=>x.classList.remove('dropon'));clearTimeout(ckDr.t);ckDr=null}
+function ckDragStart(){const dr=ckDr,r=dr.img.getBoundingClientRect(),g=dr.img.cloneNode();g.removeAttribute('data-view');g.removeAttribute('data-ph');
+  g.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;opacity:.85;pointer-events:none;z-index:999;border-radius:6px;box-shadow:0 6px 20px #0006;object-fit:cover`;document.body.appendChild(g);dr.g=g;dr.ox=dr.x-r.left;dr.oy=dr.y-r.top;dr.on=1}
+const ckUnder=(x,y)=>{const el=document.elementFromPoint(x,y);return el?el.closest('.prow .ph')||el.closest('.prow .opt'):null};
+document.addEventListener('touchmove',e=>{if(ckDr&&ckDr.on)e.preventDefault()},{passive:false});
+document.addEventListener('pointermove',e=>{const dr=ckDr;if(!dr)return;
+  if(!dr.on){if(Math.hypot(e.clientX-dr.x,e.clientY-dr.y)>8){if(dr.touch)return ckDragEnd();ckDragStart()}else return}
+  dr.g.style.left=e.clientX-dr.ox+'px';dr.g.style.top=e.clientY-dr.oy+'px';document.querySelectorAll('.dropon').forEach(x=>x.classList.remove('dropon'));const t=ckUnder(e.clientX,e.clientY);if(t&&!t.contains(dr.img))t.classList.add('dropon')});
+document.addEventListener('pointercancel',()=>{if(ckDr&&!ckDr.on)ckDragEnd()});
+document.addEventListener('pointerup',e=>{const dr=ckDr;if(!dr)return;if(!dr.on)return ckDragEnd();const t=ckUnder(e.clientX,e.clientY),pid=dr.pid;ckDragEnd();
+  const eat=ev=>{ev.stopPropagation();ev.preventDefault()};document.addEventListener('click',eat,true);setTimeout(()=>document.removeEventListener('click',eat,true),250);
+  const X=ckDragCtx;if(!t||!X||!X.box.isConnected)return;const c=X.c,PK=['id','nb','rv','orig','fit'],find=id=>{for(const x of c.rows)for(const p of x.photos||[])if(p.id===id)return [p,x];return [null,null]};
+  const [A,ax]=find(pid);if(!A)return;
+  if(t.classList.contains('ph')){const bid=t.querySelector('img').dataset.ph;if(bid===pid)return;const [B]=find(bid);if(!B)return;
+    for(const k of PK){const v=A[k];if(B[k]===undefined)delete A[k];else A[k]=B[k];if(v===undefined)delete B[k];else B[k]=v}}
+  else{const tg=t.querySelector('[data-ckph]');if(!tg)return;const to=c.rows[+t.closest('.prow').dataset.row];if(!to)return;A.tag=tg.dataset.ckph;if(to!==ax){ax.photos=ax.photos.filter(p=>p!==A);to.photos.push(A)}}
+  c._dirty=1;X.re()});
 /* ----- 自檢資料編輯頁 ----- */
 let ckDraft=null;
 function viewCheck(id){
@@ -1602,7 +1621,7 @@ function viewCheck(id){
         <div class="pcol"><span class="muted">實際</span><label>規格${f('val','spec','')}</label><label>外觀${f('val','look','')}</label><label>抽驗數量${t('qty','1','numeric')}</label><label>進場數量（照片用）${t('inQty','')}</label></div></div>
         <div class="pextra"><label>廠牌${t('brand','')}</label></div>
         <div class="row" style="gap:8px;margin-top:6px"><button type="button" class="btn small ${x.res==='pass'?'ok':''}" data-rres2="pass" data-rn="${n}">✅ 合格</button><button type="button" class="btn small ${x.res==='fail'?'ng-solid':''}" data-rres2="fail" data-rn="${n}">❌ 不合格</button></div>`}
-      <div class="fld"><span>此${pipe?'管材':'品項'}照片（依序：${(pipe?CK_TAGS:CK_TAGS_O).join('、')}；電腦可直接拖曳照片到下方按鈕）</span>
+      <div class="fld"><span>此${pipe?'管材':'品項'}照片（依序：${(pipe?CK_TAGS:CK_TAGS_O).join('、')}；電腦可直接拖曳照片到下方按鈕；照片可拖曳互換位置，手機請長按後拖曳）</span>
         <div class="phs">${[...x.photos].sort((a,b)=>(pipe?CK_TAGS:CK_TAGS_O).indexOf(a.tag)-(pipe?CK_TAGS:CK_TAGS_O).indexOf(b.tag)).map(p=>`<div class="ph"><img data-ph="${p.id}" data-view="${p.id}" alt="${esc(p.tag)}"><b>${esc(p.tag)}</b><button type="button" class="phdel" data-phd="${p.id}" data-rn="${n}" aria-label="刪除照片">✕</button></div>`).join('')}</div>
         <div class="opts">${(pipe?CK_TAGS:CK_TAGS_O).map(tg=>`<label class="opt">＋${tg}<input type="file" accept="image/*" hidden data-ckph="${tg}" data-rn="${n}"></label>`).join('')}</div></div></div>`}).join('')||'<div class="empty">尚無資料</div>';
   $('#app').innerHTML=`<div id="ckPage" style="display:contents">
@@ -1650,6 +1669,11 @@ function viewCheck(id){
     const fs=[...e.dataTransfer.files].filter(f=>/^image\//.test(f.type));if(!fs.length)return toast('請拖曳照片檔');const x=c.rows[t.n],TG=pipe?CK_TAGS:CK_TAGS_O;
     if(t.tag)await ckAddPhotos(c,x,t.tag,fs);else for(const f of fs){const tag=TG.find(g=>!x.photos.some(p=>p.tag===g))||TG[0];await ckAddPhotos(c,x,tag,[f])}
     c._dirty=1;toast(`已加入 ${fs.length} 張照片`);re()};
+  /* 照片拖曳換位置：拖到另一張照片＝兩張互換（項目名稱不動）；拖到「＋外徑」等按鈕＝改成該項目。滑鼠直接拖，手機長按後拖 */
+  ckDragCtx={box,c,re};
+  box.addEventListener('pointerdown',e=>{const img=e.target.closest('.prow .ph img');if(!img||e.button>0)return;ckDragEnd();
+    const dr=ckDr={img,pid:img.dataset.ph,x:e.clientX,y:e.clientY,touch:e.pointerType!=='mouse'};
+    if(dr.touch)dr.t=setTimeout(()=>{if(ckDr===dr){ckDragStart();navigator.vibrate&&navigator.vibrate(20)}},350);else e.preventDefault()});
   box.onclick=async e=>{const b=e.target.closest('button');if(!b)return;
     if(b.dataset.ckres!=null){c.result=b.dataset.ckres;return re()}
     if(b.dataset.rres2){const x=c.rows[+b.dataset.rn];x.res=x.res===b.dataset.rres2?'':b.dataset.rres2;return re()}
