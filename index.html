@@ -723,13 +723,12 @@ const ruleBrand=(sys,cat)=>cat==='PVC管'&&/電氣|弱電/.test(sys||'')?'南亞
 const matBrand=m=>FIXED_BRAND[catOf(m)]||m.brand||'';
 const CAT_SYS={'電線':'電氣','接線盒':'電氣','配電箱盤':'電氣','風管':'空調','虹吸排水HDPE管':'給排水','消防設備':'消防'};
 const autoSys=(name,cat)=>{const n=String(name||'').normalize('NFKC').toUpperCase().replace(/\s+/g,'');
-  if(/PVC\(E\)|^E管|E管$/.test(n))return '電氣＋弱電';
+  if(/PVC\(E\)|^E管|E管$/.test(n))return '電氣';
   if(/PVC\([AB]\)|^[AB]管|[AB]管$|不鏽鋼|不銹鋼|不锈钢|SUS/.test(n))return '給排水';
   if(/6445|SGP/.test(n))return '空調';     // 鍍鋅鋼管 CNS 6445：空調
   if(/4626|STPG|SCH40/.test(n))return '消防';  // 鍍鋅鋼管 CNS 4626：消防
-  if(/鍍鋅|GIP/.test(n)||cat==='鍍鋅鋼管')return '消防＋空調';
   return CAT_SYS[cat]||''};
-const matSys=m=>m.sys!=null&&m.sys!==''?m.sys:autoSys(m.name,catOf(m));
+const matSys=m=>(m.sys!=null&&m.sys!==''?String(m.sys):autoSys(m.name,catOf(m))).split('＋')[0];   // 舊資料的組合系統（電氣＋弱電）取第一個
 const sysTags=v=>String(v||'').split('＋').filter(Boolean).map(g=>`<span class="systag" style="--c:${SYS_C[g]||OTHER_TILE};margin-right:4px">${esc(g)}</span>`).join('');
 const MAT_CATALOG=(()=>{const L=[],add=(cat,name,brand,unit,specs,alias,proj,sys,auto)=>specs.forEach((s,i)=>L.push({cat,name,brand,unit,spec:s,alias,ord:i,...(proj?{proj}:{}),...(sys?{sys}:{}),...(auto?{auto:1}:{})}));
   const PVC=['1/2','3/4','1"','1-1/2','2"','2-1/2','3"','4"','5"','6"','8"'];
@@ -1384,7 +1383,7 @@ function viewDeliv(id){
 let editMat=null;
 function openMat(m){editMat=m;const f=$('#matForm');$('#matDlgT').textContent=m?'編輯材料品項':'新增材料品項';
   f.cat.innerHTML=MAT_CATS.map(c=>`<option>${c}</option>`).join('');
-  f.sys.innerHTML='<option value="">未指定</option>'+['電氣','弱電','電氣＋弱電','消防','空調','消防＋空調','給排水','其他'].map(c=>`<option>${c}</option>`).join('');f.sys.value=m?matSys(m):'';
+  f.sys.innerHTML='<option value="">未指定</option>'+['電氣','弱電','消防','空調','給排水','其他'].map(c=>`<option>${c}</option>`).join('');f.sys.value=m?matSys(m):'';
   const au=()=>{if(f.sys.dataset.touched)return;const v=autoSys(f.name.value,f.cat.value);if(v)f.sys.value=v};const CAT_BRAND={'電線':'華新麗華','消防設備':'華鳳'};
   const lists=()=>{const c=f.cat.value,l=MAT_CATALOG.filter(x=>x.cat===c&&(!x.proj||x.proj===curProj));
     $('#matNameList').innerHTML=[...new Set(l.map(x=>x.name))].map(n=>`<option value="${esc(n)}">`).join('');
