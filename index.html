@@ -179,8 +179,9 @@ textarea{min-height:72px;resize:vertical}
 .stile:hover{border-color:var(--c)}
 .stile.on{background:color-mix(in srgb,var(--c) 18%,var(--surface));border-color:var(--c);box-shadow:0 0 0 1px var(--c) inset}
 .stiles.dim .stile:not(.on){opacity:.55}
-.dhead{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:10px 14px;border-radius:10px;border:1.5px solid var(--c);border-left-width:6px;background:color-mix(in srgb,var(--c) 14%,var(--surface));color:var(--c);font-weight:800;font-size:17px}
-.dhead small{font-size:13px;font-weight:600;opacity:.8}.dhead b{font-size:15px}.dhead .btn{color:var(--ink)}
+.dhrow{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+.dhead{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;border:1.5px solid var(--c);background:color-mix(in srgb,var(--c) 16%,var(--surface));color:var(--c);font-weight:800;font-size:14px}
+.dhead b{background:var(--c);color:#fff;border-radius:999px;padding:0 7px;font-size:12px;line-height:1.6}
 .mstiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.mstiles .stile{min-height:0;padding:8px 10px;gap:2px;flex-direction:row;flex-wrap:wrap;align-items:center;column-gap:8px}
 .mstiles .stile .ic{width:26px;height:26px}.mstiles .stile .ic svg{width:16px;height:16px}.mstiles .stile b{font-size:15px}.mstiles .stile small{flex-basis:100%;font-size:11px}
 .csel{position:relative}
@@ -832,7 +833,7 @@ const mTxt=v=>v?`${fmtN(Math.round(v*100)/100)} 米`:'';
 const uninspOf=pid=>delivsOf(pid).filter(d=>!d.inspected);
 const failOf=pid=>delivsOf(pid).filter(d=>d.inspected&&d.inspResult==='fail');
 const uninspQty=mid=>S.deliveries.filter(d=>!d.inspected).reduce((s,d)=>s+(d.lines||[]).filter(l=>l.matId===mid).reduce((a,l)=>a+num(l.qty),0),0);
-const inspChip=d=>!d.inspected?'<span class="chip warn">未查驗</span>':d.inspResult==='fail'?'<span class="chip ng">已查驗　不合格</span>':d.inspResult==='pass'?'<span class="chip ok">已查驗　合格</span>':'<span class="chip ok">已查驗</span>';
+const inspChip=d=>!d.inspected?'<span class="chip ng">未查驗</span>':d.inspResult==='fail'?'<span class="chip ng">已查驗　不合格</span>':d.inspResult==='pass'?'<span class="chip ok">已查驗　合格</span>':'<span class="chip ok">已查驗</span>';
 const matsOf=pid=>S.materials.filter(m=>m.projectId===pid).sort((a,b)=>MAT_CATS.indexOf(catOf(a))-MAT_CATS.indexOf(catOf(b))||(a.name||'').localeCompare(b.name||'','zh-Hant')||(a.ord??99)-(b.ord??99)||(a.spec||'').localeCompare(b.spec||'','zh-Hant',{numeric:true}));
 const delivsOf=pid=>S.deliveries.filter(d=>d.projectId===pid).sort((a,b)=>b.at-a.at);
 const recvOf=mid=>S.deliveries.reduce((s,d)=>s+(d.lines||[]).filter(l=>l.matId===mid).reduce((a,l)=>a+num(l.qty),0),0);
@@ -1401,8 +1402,8 @@ const delivSel={u:LS.get('delivSelU')||'',i:LS.get('delivSelI')||''};
 function delivGroups(list){const by={};for(const d of list){const ss=delivSys(d);for(const k of ss.length?ss:['未指定'])(by[k]=by[k]||[]).push(d)}
   return ['電氣','消防','空調','弱電','給排水','其他','未指定'].filter(k=>by[k]||['電氣','消防','空調','弱電','給排水'].includes(k)).map(k=>({k,l:by[k]||[],c:k==='未指定'?'#7b8a95':SYS_C[k]||OTHER_TILE,ic:k==='未指定'?ALL_IC:SYS_IC[k]||MORE_IC}))}
 function delivSection(key,title,list,emptyTxt){const sel=delivSel[key],gs=delivGroups(list),cur=gs.find(g=>g.k===sel);
-  const hc=key==='u'?'var(--warn)':'var(--ok)',hi=key==='u'?'⏳':'✅';   // 未查驗橘、已查驗綠，標題特別標示
-  return `<section><div class="dhead" style="--c:${hc}"><span>${hi}</span><span class="grow">${title.replace('進場紀錄 · ','')}<small> · 進場紀錄</small></span><b class="num">${list.length} 筆</b>${cur?`<button class="btn small" data-dsys="${key}|${esc(sel)}">收合</button>`:''}</div>
+  const hc=key==='u'?'var(--ng)':'var(--ok)',hi=key==='u'?'⏳':'✅';   // 未查驗橘、已查驗綠，標題特別標示
+  return `<section><div class="dhrow"><span class="dhead" style="--c:${hc}">${hi} ${title.replace('進場紀錄 · ','')}<b class="num">${list.length}</b></span><span class="muted" style="font-size:12px">進場紀錄</span>${cur?`<button class="btn small" data-dsys="${key}|${esc(sel)}">收合</button>`:''}</div>
     ${list.length?`<div class="stiles mstiles ${cur?'dim':''}">${gs.map(g=>`<button class="stile ${g.k===sel?'on':''}" data-dsys="${key}|${esc(g.k)}" style="--c:${g.c}"><span class="ic"><svg viewBox="0 0 24 24">${g.ic}</svg></span><b>${esc(g.k)}</b><small>${g.l.length} 筆</small></button>`).join('')}</div>
       ${cur?`<div class="list" style="margin-top:10px">${cur.l.map(delivCard).join('')||`<div class="empty">${esc(cur.k)}沒有${title.replace('進場紀錄 · ','')}的進場紀錄</div>`}</div>`:''}`:`<div class="empty">${emptyTxt}</div>`}</section>`}
 /* 進場紀錄所含系統 */
