@@ -270,7 +270,9 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--surface)
 dialog::backdrop{background:rgba(10,20,28,.55)}
 .dlg{padding:18px;display:flex;flex-direction:column;gap:14px}
 .dlg h2{margin:0;font-size:18px}
-.mrow{display:grid;grid-template-columns:2fr 1.3fr .8fr .9fr auto;gap:6px;align-items:center;margin:0 0 6px}.mrow input{min-width:0}
+.mrow{display:grid;grid-template-columns:2fr 1.3fr .8fr .9fr auto;gap:6px;align-items:center;margin:0 0 8px;padding:8px;border:1.5px solid var(--accent);border-left-width:5px;border-radius:8px;background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
+.mrow .mno{grid-column:1/-1;font-size:13px;font-weight:700;color:var(--accent)}
+#matAddRow{border:1.5px dashed var(--accent);color:var(--accent);font-weight:700}.mrow input{min-width:0}
 @media (max-width:520px){.mrow{grid-template-columns:1fr 1fr}.mrow .mn{grid-column:1/-1}}
 .dlg .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 #viewDlg{width:auto;max-width:calc(100vw - 16px);background:#000;border:0}
@@ -718,7 +720,7 @@ const autoSys=(name,cat)=>{const n=String(name||'').normalize('NFKC').toUpperCas
   return CAT_SYS[cat]||''};
 const matSys=m=>m.sys!=null&&m.sys!==''?m.sys:autoSys(m.name,catOf(m));
 const sysTags=v=>String(v||'').split('＋').filter(Boolean).map(g=>`<span class="systag" style="--c:${SYS_C[g]||OTHER_TILE};margin-right:4px">${esc(g)}</span>`).join('');
-const MAT_CATALOG=(()=>{const L=[],add=(cat,name,brand,unit,specs,alias,proj,sys)=>specs.forEach((s,i)=>L.push({cat,name,brand,unit,spec:s,alias,ord:i,...(proj?{proj}:{}),...(sys?{sys}:{})}));
+const MAT_CATALOG=(()=>{const L=[],add=(cat,name,brand,unit,specs,alias,proj,sys,auto)=>specs.forEach((s,i)=>L.push({cat,name,brand,unit,spec:s,alias,ord:i,...(proj?{proj}:{}),...(sys?{sys}:{}),...(auto?{auto:1}:{})}));
   const PVC=['1/2','3/4','1"','1-1/2','2"','2-1/2','3"','4"','5"','6"','8"'];
   add('PVC管','PVC(A)','南亞','支',PVC,'PVC A管,A管,薄管');
   add('PVC管','PVC(B)','南亞','支',PVC,'PVC B管,B管,厚管,PVC管');
@@ -735,13 +737,13 @@ const MAT_CATALOG=(()=>{const L=[],add=(cat,name,brand,unit,specs,alias,proj,sys
   add('吊架','吊架','','組',[''],'吊桿,全牙,角鋼,C型鋼,管束');
   add('配電箱盤','配電箱盤','','面',[''],'配電盤,配電箱,箱體,盤體');
   // 職務宿舍：虹元企業出廠證明（綜合消防暗箱連體滅火器箱 2.0t）
-  add('消防設備','綜合消防暗箱連體滅火器箱 2.0t','華鳳','只',['1280x950x180','1350x1000x220'],'綜合消防暗箱,消防暗箱,連體滅火器箱,消防箱,消防栓箱,滅火器箱','p-nycuh-dorm');
+  add('消防設備','綜合消防暗箱連體滅火器箱 2.0t','華鳳','只',['1280x950x180','1350x1000x220'],'綜合消防暗箱,消防暗箱,連體滅火器箱,消防箱,消防栓箱,滅火器箱','p-nycuh-dorm','消防',1);
   return L})();
 const matKey=m=>m.cat+'|'+m.name+'|'+(m.spec||'');
 const catalogMissing=pid=>{const have=new Set(S.materials.filter(m=>m.projectId===pid).map(m=>catOf(m)+'|'+m.name+'|'+(m.spec||'')));return MAT_CATALOG.filter(c=>(!c.proj||c.proj===pid)&&!have.has(matKey(c)))};
 async function importCatalog(){const l=catalogMissing(curProj);if(!l.length)return toast('查驗 APP 的材料品項都已建立');
   if(!confirm(`比照查驗 APP，替「${proj(curProj).name}」建立 ${l.length} 個材料品項？\n（已有的同名同規格品項會略過）`))return;
-  for(const {proj:_p,...c} of l)await save('materials',{...c,id:'mat-'+curProj+'-'+uid(),projectId:curProj,plan:0,created:Date.now()});
+  for(const {proj:_p,auto:_a,...c} of l)await save('materials',{...c,id:'mat-'+curProj+'-'+uid(),projectId:curProj,plan:0,created:Date.now()});
   toast(`已建立 ${l.length} 個品項`);render()}
 const arrivedOf=pid=>matsOf(pid).filter(m=>recvOf(m.id)>0);
 /* 材料查驗：每筆進場紀錄預設「未查驗」，管理者／協作者查驗後標示「已查驗」 */
@@ -1278,8 +1280,14 @@ async function sendReport(){
 
 /* ----- 材料進場 ----- */
 function matRow(m){const r=recvOf(m.id),pc=m.plan?Math.min(100,r/m.plan*100):0;
-  return `<tr data-go="matitem/${m.id}" style="cursor:pointer"><td>${sysTags(matSys(m))}<b>${esc(m.name)}</b> <span class="muted">${esc(m.spec)}</span>${matBrand(m)?`<div class="muted" style="font-size:12px">${esc(matBrand(m))}</div>`:''}${m.plan?`<div class="bar ${r>m.plan?'over':''}" style="margin-top:4px"><i style="width:${pc}%"></i></div>`:''}</td><td class="n">${r?fmtN(r)+' '+esc(m.unit):'—'}${uninspQty(m.id)?`<div style="font-size:11px;color:var(--warn);font-weight:700">未查驗 ${fmtN(uninspQty(m.id))}</div>`:''}</td><td class="n">${m.plan?fmtN(m.plan):'—'}</td></tr>`}
+  return `<tr data-go="matitem/${m.id}" style="cursor:pointer"><td>${sysTags(matSys(m))}<b>${esc(m.name)}</b> <span class="muted">${esc(m.spec)}</span>${matBrand(m)?`<div class="muted" style="font-size:12px">${esc(matBrand(m))}</div>`:''}${m.plan?`<div class="bar ${r>m.plan?'over':''}" style="margin-top:4px"><i style="width:${pc}%"></i></div>`:''}</td><td class="n">${r?fmtN(r)+' '+esc(m.unit):'—'}${uninspQty(m.id)?`<div style="font-size:11px;color:var(--warn);font-weight:700">未查驗 ${fmtN(uninspQty(m.id))}</div>`:''}</td></tr>`}
+/* 指定的品項（auto）不用按「比照查驗 APP 建立」：管理者打開材料進場時自動建立；每台裝置只建一次，之後刪除不會再冒出來 */
+async function seedAutoMats(pid){if(!isAdmin()||seedAutoMats.busy)return;
+  const l=catalogMissing(pid).filter(c=>c.auto&&!LS.get('seed_'+pid+'|'+matKey(c)));if(!l.length)return;seedAutoMats.busy=1;
+  try{for(const {proj:_p,auto:_a,...c} of l){LS.set('seed_'+pid+'|'+matKey(c),'1');await save('materials',{...c,id:'mat-'+pid+'-'+uid(),projectId:pid,plan:0,created:Date.now()})}
+    toast(`已加入 ${l.length} 個${[...new Set(l.map(c=>c.cat))].join('、')}品項`);render()}finally{seedAutoMats.busy=0}}
 function viewMat(){
+  seedAutoMats(curProj);
   const mats=matsOf(curProj),dl=delivsOf(curProj),arrived=mats.filter(m=>recvOf(m.id)>0);
   setTop('材料進場',proj(curProj).name,'');
   $('#app').innerHTML=`
@@ -1372,8 +1380,9 @@ function openMat(m){editMat=m;const f=$('#matForm');$('#matDlgT').textContent=m?
 $('#matAddRow').onclick=()=>{const f=$('#matForm'),rows=[...$('#matMore').children],last=rows[rows.length-1];
   const pv=last?{n:last.querySelector('.mn').value,u:last.querySelector('.mu').value}:{n:f.name.value,u:f.unit.value};   // 預設沿用上一列品名、單位（常見：同管材不同管徑）
   const d=document.createElement('div');d.className='mrow';
-  d.innerHTML=`<input class="mn" list="matNameList" autocomplete="off" placeholder="品名" value="${esc(pv.n)}"><input class="ms" list="matSpecAll" autocomplete="off" placeholder="規格"><input class="mu" placeholder="單位" value="${esc(pv.u)}"><input class="mq" type="number" min="0" step="any" inputmode="decimal" placeholder="進場數量"><button class="btn small danger" type="button" aria-label="刪除此列">✕</button>`;
-  d.querySelector('button').onclick=()=>d.remove();$('#matMore').append(d);d.querySelector('.ms').focus()};
+  d.innerHTML=`<span class="mno"></span><input type="text" class="mn" list="matNameList" autocomplete="off" placeholder="品名" value="${esc(pv.n)}"><input type="text" class="ms" list="matSpecAll" autocomplete="off" placeholder="規格"><input type="text" class="mu" placeholder="單位" value="${esc(pv.u)}"><input class="mq" type="number" min="0" step="any" inputmode="decimal" placeholder="進場數量"><button class="btn small danger" type="button" aria-label="刪除此列">✕</button>`;
+  const num=()=>[...$('#matMore').children].forEach((x,i)=>x.querySelector('.mno').textContent=`＋ 第 ${i+2} 項（同一張單）`);
+  d.querySelector('button').onclick=()=>{d.remove();num()};$('#matMore').append(d);num();d.querySelector('.ms').focus()};
 $('#matForm').addEventListener('submit',async e=>{if(!e.submitter||e.submitter.value!=='ok')return;const f=$('#matForm');
   const same=(n,sp)=>!editMat&&matsOf(curProj).find(x=>NORM(x.name)===NORM(n)&&NORM(x.spec)===NORM(sp));   // 已有同名同規格就沿用，不重複建立
   const m=same(f.name.value.trim(),f.spec.value.trim())||editMat||{id:uid(),projectId:curProj,created:Date.now()};
