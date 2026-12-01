@@ -1521,7 +1521,9 @@ function ckPrint(sub,size,len){const mm=nomMm(sub,size);if(sub==='hdpe')return '
   if(sub==='pvcA')return `南亞 CNS1298 1052 一般流體用(非自來水)PVC-U薄管VU(A) 20℃ 使用壓力0.75MPa R73045 ${mm}mm×${L}M`;
   if(sub==='pvcE')return `南亞 CNS1302 1051E 電線導管PVC管 R73045 ${mm}mm×${L}M`;
   if(sub==='gi6445')return `KHC高興昌 CNS6445 ${size}B*20 SGP-E-G 第6538號 R74826`;
-  if(sub==='gi4626')return `KHC高興昌 CNS4626 ${size}BXSCH40X6MSTRG410-E-G 第6644號 R74826`;return ''}
+  if(sub==='gi4626')return `KHC高興昌 CNS4626 ${size}BXSCH40X6MSTRG410-E-G 第6644號 R74826`;
+  if(sub==='emt')return `鑫陽 CPD1350 CNS 2606 C4060 EMT ${size} x ${len||3.66}m 台正字第7750號 HT: P66901400 R74822`;   /* 比照現場 EMT 管身印字 */
+  return ''}
 /* 判定（同查驗 APP pipeJudge） */
 function ckJudge(x){const v=x.val||{},s=x.std||{},n=q=>{const y=parseFloat(String(q??'').replace(/[^\d.\-]/g,''));return isNaN(y)?null:y};
   const od=n(v.od),t=n(v.t),len=n(v.len),sod=n(s.od),ot=n(s.odTol),st=n(s.t),tp=n(s.tPlus),tm=n(s.tMinus)||0,sl=n(s.len),j={od:null,t:null,len:null,msg:[]};
@@ -1617,7 +1619,7 @@ function viewCheck(id){
     if(el.dataset.cks==='matName'){c.matName=el.value;return}
     if(el.dataset.cks==='locSel'){c.loc=el.value==='其他'?'其他':CK_LOC;return re()}
     if(el.dataset.rs){const x=c.rows[+el.dataset.rn],k=el.dataset.rs;x[k]=el.value;
-      if(k==='size'||k==='sub'){const s=ckStdFor(x.sub,x.size);if(k==='sub'&&!CK_STD[x.sub].sizes[x.size])x.size='';Object.assign(x.std,s||{od:'',odTol:'',t:'',tPlus:'',tMinus:'',len:''});const p=ckPrint(x.sub,x.size,x.std.len);if(p||!x.print||/R73045|R74826/.test(x.print))x.print=p;
+      if(k==='size'||k==='sub'){const s=ckStdFor(x.sub,x.size);if(k==='sub'&&!CK_STD[x.sub].sizes[x.size])x.size='';Object.assign(x.std,s||{od:'',odTol:'',t:'',tPlus:'',tMinus:'',len:''});const p=ckPrint(x.sub,x.size,x.std.len);if(p||!x.print||/R73045|R74826|R74822/.test(x.print))x.print=p;
         const mm=ckMem()[x.sub+'|'+x.size];if(mm){if(mm.brand)x.brand=mm.brand;if(mm.print)x.print=mm.print;if(mm.color)x.color=mm.color}ckInQty(x)}
       if(k==='color')ckMemSave(x);
       return re()}
