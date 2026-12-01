@@ -17,6 +17,9 @@ service cloud.firestore {
     function myDoc() { return get(/databases/$(database)/documents/dp_members/$(email())).data; }
     function hasDoc() { return signed() && exists(/databases/$(database)/documents/dp_members/$(email())); }
     function collab() { return admin() || (hasDoc() && myDoc().get('role', '') == 'collab'); }
+    function adder() { return hasDoc() && myDoc().get('role', '') == 'add'; }
+    // 新增者不可刪除（含移到刪除暫存區的 deleted 標記）
+    function noDel() { return request.resource.data.get('deleted', null) == resource.data.get('deleted', null); }
     function mySys() { return hasDoc() ? myDoc().get('sys', '') : ''; }
     function ownSys(sys) { return mySys() != '' && sys == mySys(); }
     function stamped() {
@@ -32,14 +35,15 @@ service cloud.firestore {
     match /dp_projects/{id} { allow read: if member(); allow write: if admin(); }
     match /dp_tasks/{id} {
       allow read: if member();
-      allow create: if collab() || ownSys(request.resource.data.sys);
-      allow update: if collab() || (ownSys(resource.data.sys) && ownSys(request.resource.data.sys));
+      allow create: if collab() || (adder() && request.resource.data.get('deleted', null) == null) || ownSys(request.resource.data.sys);
+      allow update: if collab() || (adder() && noDel()) || (ownSys(resource.data.sys) && ownSys(request.resource.data.sys));
       allow delete: if collab();
     }
     match /dp_todos/{id} {
       allow read: if member();
-      allow create, delete: if collab();
-      allow update: if collab() || (ownSys(resource.data.sys)
+      allow create: if collab() || adder();
+      allow delete: if collab();
+      allow update: if collab() || adder() || (ownSys(resource.data.sys)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'doneAt', 'doneBy', 'updated']));
     }
     match /dp_staff/{id}    { allow read: if member(); allow write: if admin(); }

@@ -92,7 +92,6 @@ textarea{min-height:72px;resize:vertical}
 .pinfo .cur{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .pinfo dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0}
 .pinfo dt{color:var(--ink-2)}.pinfo dd{margin:0}
-.sysbreak{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:5px}.sysbreak .sb{display:inline-flex;align-items:center;gap:5px}.sysbreak i{font-style:normal;font-size:12.5px;font-weight:700}.sysbreak .ng{color:var(--warn)}.sysbreak .ok{color:var(--ok)}
 .cseg{display:grid;grid-template-columns:repeat(2,1fr);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--surface)}
 .cseg button{border:0;background:transparent;padding:16px 10px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:12px;min-height:96px}
 .cseg button .em{font-size:38px;line-height:1}.cseg button .em svg{width:52px;height:52px;display:block}
@@ -337,15 +336,12 @@ dialog::backdrop{background:rgba(10,20,28,.55)}
 <dialog id="matDlg"><form class="dlg" method="dialog" id="matForm">
   <h2 id="matDlgT">新增材料品項</h2>
   <div class="fields">
-    <label class="field"><span>系統</span><select name="sys"></select></label>
     <label class="field"><span>類別</span><select name="cat"></select></label>
-  </div>
-  <div class="fields">
     <label class="field"><span>廠牌</span><input type="text" name="brand" placeholder="例：南亞"></label>
   </div>
-  <label class="field"><span>品名</span><input type="text" name="name" list="matNameList" autocomplete="off" required placeholder="例：PVC 電線管（可點選下拉）"><datalist id="matNameList"></datalist></label>
+  <label class="field"><span>品名</span><input type="text" name="name" required placeholder="例：PVC 電線管"></label>
   <div class="fields">
-    <label class="field"><span>規格</span><input type="text" name="spec" list="matSpecList" autocomplete="off" placeholder="例：1&quot;、3.5mm²"><datalist id="matSpecList"></datalist></label>
+    <label class="field"><span>規格</span><input type="text" name="spec" placeholder="例：1&quot;、3.5mm²"></label>
     <label class="field"><span>單位</span><input type="text" name="unit" placeholder="支、M、個…"></label>
     <label class="field"><span>設計數量</span><input type="number" name="plan" min="0" step="any" inputmode="decimal"></label>
   </div>
@@ -489,7 +485,7 @@ async function removeDoc(col,id){S[col]=S[col].filter(x=>x.id!==id);if(TR[col])T
 const TRASH_DAYS=7,SOFT=new Set(['tasks','reports','deliveries','materials','staff']),TR={tasks:[],reports:[],deliveries:[],materials:[],staff:[]};
 const TR_NAME={tasks:'派工',reports:'進度回報',deliveries:'進場紀錄',materials:'材料品項',staff:'工程人員'};
 function splitDel(c){if(!SOFT.has(c))return;const all=[...new Map([...TR[c],...S[c]].map(x=>[x.id,x])).values()];/* 依 id 去重 */S[c]=all.filter(x=>!x.deleted);TR[c]=all.filter(x=>x.deleted)}
-const canTrash=c=>c==='tasks'||c==='reports'?canDispatch():isAdmin();
+const canTrash=c=>c==='tasks'||c==='reports'?isCollab():isAdmin();
 const trashLeft=x=>Math.max(0,Math.ceil((x.deleted+TRASH_DAYS*864e5-Date.now())/864e5));
 const trashCount=()=>Object.keys(TR).filter(c=>c!=='reports').reduce((n,c)=>n+(canTrash(c)?TR[c].length:0),0);  // 回報跟著派工，不另計
 async function setDeleted(col,x,del){
@@ -695,20 +691,9 @@ const reportsOf=tid=>S.reports.filter(r=>r.taskId===tid).sort((a,b)=>b.at-a.at);
 const lastRep=tid=>reportsOf(tid)[0];
 const progOf=tid=>{const r=lastRep(tid);return r?r.progress:0};
 /* 材料類別與預設品項：比照「現場施工查驗」APP 的材料查驗（管材種類、廠牌、規格清單相同） */
-const MAT_CATS=['PVC管','鍍鋅鋼管','虹吸排水HDPE管','電線','風管','接線盒','吊架','配電箱盤','消防設備','其他材料'];
+const MAT_CATS=['PVC管','鍍鋅鋼管','虹吸排水HDPE管','電線','風管','接線盒','吊架','配電箱盤','其他材料'];
 const catOf=m=>MAT_CATS.includes(m.cat)?m.cat:'其他材料';
-/* 材料所屬系統：有手動指定就用指定的，否則依類別推定 */
-const CAT_SYS={'電線':'電氣','接線盒':'電氣','配電箱盤':'電氣','風管':'空調','虹吸排水HDPE管':'給排水','消防設備':'消防'};
-const autoSys=(name,cat)=>{const n=String(name||'').normalize('NFKC').toUpperCase().replace(/\s+/g,'');
-  if(/PVC\(E\)|^E管|E管$/.test(n))return '電氣＋弱電';
-  if(/PVC\([AB]\)|^[AB]管|[AB]管$|不鏽鋼|不銹鋼|不锈钢|SUS/.test(n))return '給排水';
-  if(/6445|SGP/.test(n))return '空調';     // 鍍鋅鋼管 CNS 6445：空調
-  if(/4626|STPG|SCH40/.test(n))return '消防';  // 鍍鋅鋼管 CNS 4626：消防
-  if(/鍍鋅|GIP/.test(n)||cat==='鍍鋅鋼管')return '消防＋空調';
-  return CAT_SYS[cat]||''};
-const matSys=m=>m.sys!=null&&m.sys!==''?m.sys:autoSys(m.name,catOf(m));
-const sysTags=v=>String(v||'').split('＋').filter(Boolean).map(g=>`<span class="systag" style="--c:${SYS_C[g]||OTHER_TILE};margin-right:4px">${esc(g)}</span>`).join('');
-const MAT_CATALOG=(()=>{const L=[],add=(cat,name,brand,unit,specs,alias,proj,sys)=>specs.forEach((s,i)=>L.push({cat,name,brand,unit,spec:s,alias,ord:i,...(proj?{proj}:{}),...(sys?{sys}:{})}));
+const MAT_CATALOG=(()=>{const L=[],add=(cat,name,brand,unit,specs,alias)=>specs.forEach((s,i)=>L.push({cat,name,brand,unit,spec:s,alias,ord:i}));
   const PVC=['1/2','3/4','1"','1-1/2','2"','2-1/2','3"','4"','5"','6"','8"'];
   add('PVC管','PVC(A)','南亞','支',PVC,'PVC A管,A管,薄管');
   add('PVC管','PVC(B)','南亞','支',PVC,'PVC B管,B管,厚管,PVC管');
@@ -718,20 +703,17 @@ const MAT_CATALOG=(()=>{const L=[],add=(cat,name,brand,unit,specs,alias,proj,sys
   add('鍍鋅鋼管','鍍鋅鋼管CNS 4626','高興昌','支',GI,'CNS4626,STPG,SCH40,壓力配管用碳鋼鋼管');
   add('虹吸排水HDPE管','虹吸排水HDPE管','VALSIR','支',['D56','D63','D75','D90','D110','D160'],'HDPE,虹吸管,虹吸排水管');
   add('電線','PVC電線','華新麗華','M',['2.0mm','3.5mm²','5.5mm²'],'電線,PVC線,IV線');
-  add('電線','耐燃電纜 XLPE 600V','華新麗華','捲',['1.25mm²×2C×1200M','1.6mm²×1C×2000M'],'耐燃電纜,耐燃線,XLPE,FR電纜,消防電纜','', '消防');
   add('風管','空調風管','創映','件',[''],'鍍鋅風管');
   add('風管','排煙風管','創映','件',[''],'');
   add('接線盒','接線盒','','個',[''],'出線盒,開關盒,BOX');
   add('吊架','吊架','','組',[''],'吊桿,全牙,角鋼,C型鋼,管束');
   add('配電箱盤','配電箱盤','','面',[''],'配電盤,配電箱,箱體,盤體');
-  // 職務宿舍：虹元企業出廠證明（綜合消防暗箱連體滅火器箱 2.0t）
-  add('消防設備','綜合消防暗箱連體滅火器箱 2.0t','虹元','只',['1280x950x180','1350x1000x220'],'綜合消防暗箱,消防暗箱,連體滅火器箱,消防箱,消防栓箱,滅火器箱','p-nycuh-dorm');
   return L})();
 const matKey=m=>m.cat+'|'+m.name+'|'+(m.spec||'');
-const catalogMissing=pid=>{const have=new Set(S.materials.filter(m=>m.projectId===pid).map(m=>catOf(m)+'|'+m.name+'|'+(m.spec||'')));return MAT_CATALOG.filter(c=>(!c.proj||c.proj===pid)&&!have.has(matKey(c)))};
+const catalogMissing=pid=>{const have=new Set(S.materials.filter(m=>m.projectId===pid).map(m=>catOf(m)+'|'+m.name+'|'+(m.spec||'')));return MAT_CATALOG.filter(c=>!have.has(matKey(c)))};
 async function importCatalog(){const l=catalogMissing(curProj);if(!l.length)return toast('查驗 APP 的材料品項都已建立');
   if(!confirm(`比照查驗 APP，替「${proj(curProj).name}」建立 ${l.length} 個材料品項？\n（已有的同名同規格品項會略過）`))return;
-  for(const {proj:_p,...c} of l)await save('materials',{...c,id:'mat-'+curProj+'-'+uid(),projectId:curProj,plan:0,created:Date.now()});
+  for(const c of l)await save('materials',{...c,id:'mat-'+curProj+'-'+uid(),projectId:curProj,plan:0,created:Date.now()});
   toast(`已建立 ${l.length} 個品項`);render()}
 const arrivedOf=pid=>matsOf(pid).filter(m=>recvOf(m.id)>0);
 /* 材料查驗：每筆進場紀錄預設「未查驗」，管理者／協作者查驗後標示「已查驗」 */
@@ -790,18 +772,14 @@ function render(){
 let rTimer=null;
 function onData(c){if(c==='notices')checkNotices();if(c==='tasks'||c==='notices'){clearTimeout(onData.ap);onData.ap=setTimeout(()=>{autoPublish();localPlanReminder();purgeTrash();drawTrashBtn()},2500)}clearTimeout(rTimer);rTimer=setTimeout(()=>{if(!/^#(report|redit)\//.test(location.hash))render()},150)}
 
-/* 首頁摘要：依系統分列（系統顏色膠囊 + 各系統數量） */
-function sysBreak(list,fn){if(!list.length)return '';const by={};for(const t of list)(by[t.sys||'其他']??=[]).push(t);
-  const keys=[...Object.keys(SYS_C).filter(k=>by[k]),...Object.keys(by).filter(k=>!(k in SYS_C))];
-  return `<div class="sysbreak">${keys.map(k=>`<span class="sb"><span class="systag" style="--c:${SYS_C[k]||OTHER_TILE}">${esc(k)}</span>${fn(by[k])}</span>`).join('')}</div>`}
 function projSwitch(){
   const cp=proj(curProj),td=tasksOf(curProj,today()),tm=tasksOf(curProj,tomorrow());
   return `<section><div class="lhead"><p class="label">標案</p>${canDispatch()||isAdmin()?(n=>`<button class="btn small" id="trashBtn" data-go="trash" aria-label="刪除暫存區">🗑 刪除暫存區<span class="tcnt num" id="trashCnt" ${n?'':'hidden'}>${n||''}</span></button>`)(trashCount()):''}</div><div class="ppanel"><div class="pswitch">${projects().map(p=>{
     const n=S.tasks.filter(t=>t.projectId===p.id&&t.date===today()&&taskVisible(t)).length;
     return `<button class="pbtn ${p.id===curProj?'on':''}" data-proj="${p.id}">${PROJ_ICON[p.id]||'<span class="pemoji">🏗️</span>'}<span><b>${esc(p.name)}</b><span class="num">今日 ${n} 項派工</span></span></button>`}).join('')}</div>
     <div class="pinfo"><div class="cur"><span class="muted" style="font-size:14px">目前標案：</span><b>${esc(cp.name)}</b></div>
-    <dl><dt>今日派工</dt><dd class="num">未完成 ${td.filter(t=>progOf(t.id)<100).length} · 已完成 ${td.filter(t=>progOf(t.id)>=100).length}${sysBreak(td,l=>{const d=l.filter(t=>progOf(t.id)>=100).length;return `<i class="ng">未 ${l.length-d}</i><i class="ok">完 ${d}</i>`})}</dd>
-    <dt>明日排程</dt><dd class="num">${tm.filter(t=>t.published).length} 項已發布${canDispatch()?` · ${tm.filter(t=>!t.published).length} 草稿`:''}${sysBreak(tm,l=>{const p=l.filter(t=>t.published).length;return `<i>${p} 項</i>${canDispatch()&&l.length>p?`<i class="muted">草稿 ${l.length-p}</i>`:''}`})}</dd>
+    <dl><dt>今日派工</dt><dd class="num">未完成 ${td.filter(t=>progOf(t.id)<100).length} · 已完成 ${td.filter(t=>progOf(t.id)>=100).length}</dd>
+    <dt>明日排程</dt><dd class="num">${tm.filter(t=>t.published).length} 項已發布${canDispatch()?` · ${tm.filter(t=>!t.published).length} 草稿`:''}</dd>
     <dt>材料進場</dt><dd class="num">${delivsOf(curProj).length?`${delivsOf(curProj).length} 筆 · 未查驗 ${uninspOf(curProj).length} 筆 · 已查驗 ${delivsOf(curProj).length-uninspOf(curProj).length} 筆`:'尚無進場'}</dd></dl></div></div></section>`;
 }
 let curCat=LS.get('curCat')||'task';
@@ -996,7 +974,7 @@ function openTask(t,date,shift,todo){
   $('#taskDlgT').textContent=t?'編輯派工':'新增派工';
   f.date.value=t?t.date:date;{const fl=FLOORS[curProj]||[];const m=t&&fl.find(x=>t.loc===x||String(t.loc||'').startsWith(x+' '));f.floor.innerHTML='<option value="">請選擇樓層</option>'+[...fl,'全區','其他'].map(x=>`<option>${x}</option>`).join('');f.floor.value=t?(t.floor||m||(t.loc?'其他':'')):'';
     const sp=t?(t.floor!=null?t.space||'':(m?t.loc.slice(m.length).trim():t.loc||'')):'';f.pos.value=t?t.pos||'':'';posAuto=false;drawSpace(sp)}f.work.value=t?t.work:'';f.headsTw.value=t?(t.headsTw!=null?(t.headsTw||''):(t.heads||'')):'';f.headsFw.value=t&&t.headsFw||'';f.note.value=t?t.note||'':'';f.shift.value=t?(t.shift||''):(shift||'');
-  $('#taskDel').hidden=!t||!canDispatch();
+  $('#taskDel').hidden=!t||!isCollab();
   const crews=[...new Set([...S.tasks.map(x=>x.extra),...S.members.map(x=>[x.crew,x.name].filter(Boolean).join(' '))].filter(Boolean))];
   $('#crewList').innerHTML=crews.map(c=>`<option value="${esc(c)}">`).join('');
   tSys=t?t.sys||'':(todo?todo.sys:'');if(lockSys)tSys=lockSys;tStaff=t?[...(t.staff||[])]:[];f.crew.value=t?(t.sys?t.extra||'':t.crew||''):'';
@@ -1076,7 +1054,7 @@ $('#taskForm').addEventListener('submit',async e=>{
   if(location.hash.startsWith('#cal/')){calSel=t.date;if(location.hash==='#cal/'+t.date.slice(0,7))render();else go('cal/'+t.date.slice(0,7))}
   else if(location.hash==='#day/'+t.date||location.hash==='#task/'+t.id)render();else go('day/'+t.date);
 });
-$('#taskDel').onclick=async()=>{if(!canDispatch()||!editTask)return;const k=reportsOf(editTask.id).length;if(!confirm(`刪除這項派工？${k?`
+$('#taskDel').onclick=async()=>{if(!isCollab()||!editTask)return;const k=reportsOf(editTask.id).length;if(!confirm(`刪除這項派工？${k?`
 底下 ${k} 筆進度回報會一起移到刪除暫存區。`:''}
 7 天內可在刪除暫存區復原。`))return;const d=editTask.date;$('#taskDlg').close('cancel');await softDelete('tasks',editTask);go('day/'+d)};
 
@@ -1133,7 +1111,7 @@ $('#todoForm').addEventListener('submit',async e=>{
   const x=editTodo||{id:uid(),projectId:curProj,status:'open',created:Date.now(),byName:me().name,byEmail:me().email};
   Object.assign(x,{sys:f.sys.value,due:f.due.value,content});await save('todos',x);toast('已儲存待辦');render();
 });
-$('#todoDel').onclick=async()=>{if(!canDispatch()||!editTodo)return;if(!confirm('刪除這項待辦？（已填的派工單會保留）'))return;$('#todoDlg').close('cancel');await removeDoc('todos',editTodo.id);render()};
+$('#todoDel').onclick=async()=>{if(!isCollab()||!editTodo)return;if(!confirm('刪除這項待辦？（已填的派工單會保留）'))return;$('#todoDlg').close('cancel');await removeDoc('todos',editTodo.id);render()};
 
 /* ----- 派工明細＋回報時間軸 ----- */
 function viewTask(id){
@@ -1158,8 +1136,9 @@ function viewTask(id){
 /* ----- 回報鎖定：送出即鎖定；管理者／協作者可解鎖，回報人修正後自動重新上鎖（修正前內容保留在紀錄） ----- */
 const myMember=()=>Cloud.on&&Cloud.user?S.members.find(m=>m.id===String(Cloud.user.email).toLowerCase()):null;
 const isCollab=()=>isAdmin()||((myMember()||{}).role==='collab');
-/* 派工（新增、編輯、刪除、發布）：只有管理者與協作者 */
-const canDispatch=()=>isCollab();
+/* 派工／待辦（新增、編輯、發布）：管理者、協作者、新增者；刪除只限管理者與協作者 */
+const isAdder=()=>(myMember()||{}).role==='add';
+const canDispatch=()=>isCollab()||isAdder();
 /* 各系統負責人：人員名單設定負責系統後，可依待辦填寫自己系統的派工單 */
 const mySys=()=>(myMember()||{}).sys||'';
 const canFill=sys=>canDispatch()||(!!sys&&mySys()===sys);
@@ -1271,7 +1250,7 @@ async function sendReport(){
 
 /* ----- 材料進場 ----- */
 function matRow(m){const r=recvOf(m.id),pc=m.plan?Math.min(100,r/m.plan*100):0;
-  return `<tr data-go="matitem/${m.id}" style="cursor:pointer"><td>${sysTags(matSys(m))}<b>${esc(m.name)}</b> <span class="muted">${esc(m.spec)}</span>${m.brand?`<div class="muted" style="font-size:12px">${esc(m.brand)}</div>`:''}${m.plan?`<div class="bar ${r>m.plan?'over':''}" style="margin-top:4px"><i style="width:${pc}%"></i></div>`:''}</td><td class="n">${r?fmtN(r)+' '+esc(m.unit):'—'}${uninspQty(m.id)?`<div style="font-size:11px;color:var(--warn);font-weight:700">未查驗 ${fmtN(uninspQty(m.id))}</div>`:''}</td><td class="n">${m.plan?fmtN(m.plan):'—'}</td></tr>`}
+  return `<tr data-go="matitem/${m.id}" style="cursor:pointer"><td><b>${esc(m.name)}</b> <span class="muted">${esc(m.spec)}</span>${m.brand?`<div class="muted" style="font-size:12px">${esc(m.brand)}</div>`:''}${m.plan?`<div class="bar ${r>m.plan?'over':''}" style="margin-top:4px"><i style="width:${pc}%"></i></div>`:''}</td><td class="n">${r?fmtN(r)+' '+esc(m.unit):'—'}${uninspQty(m.id)?`<div style="font-size:11px;color:var(--warn);font-weight:700">未查驗 ${fmtN(uninspQty(m.id))}</div>`:''}</td><td class="n">${m.plan?fmtN(m.plan):'—'}</td></tr>`}
 function viewMat(){
   const mats=matsOf(curProj),dl=delivsOf(curProj),arrived=mats.filter(m=>recvOf(m.id)>0);
   setTop('材料進場',proj(curProj).name,'');
@@ -1343,20 +1322,11 @@ function viewDeliv(id){
 let editMat=null;
 function openMat(m){editMat=m;const f=$('#matForm');$('#matDlgT').textContent=m?'編輯材料品項':'新增材料品項';
   f.cat.innerHTML=MAT_CATS.map(c=>`<option>${c}</option>`).join('');
-  f.sys.innerHTML='<option value="">未指定</option>'+['電氣','弱電','電氣＋弱電','消防','空調','消防＋空調','給排水','其他'].map(c=>`<option>${c}</option>`).join('');f.sys.value=m?matSys(m):'';
-  const au=()=>{if(f.sys.dataset.touched)return;const v=autoSys(f.name.value,f.cat.value);if(v)f.sys.value=v};const CAT_BRAND={'電線':'華新麗華'};
-  const lists=()=>{const c=f.cat.value,l=MAT_CATALOG.filter(x=>x.cat===c&&(!x.proj||x.proj===curProj));
-    $('#matNameList').innerHTML=[...new Set(l.map(x=>x.name))].map(n=>`<option value="${esc(n)}">`).join('');
-    const sp=l.filter(x=>x.name===f.name.value.trim()&&x.spec);$('#matSpecList').innerHTML=sp.map(x=>`<option value="${esc(x.spec)}">`).join('')};
-  const fill=()=>{const c=MAT_CATALOG.find(x=>x.cat===f.cat.value&&x.name===f.name.value.trim());   // 選到預設品名：帶入廠牌、單位、系統、別名
-    if(c){if(!f.brand.value)f.brand.value=c.brand||'';if(!f.unit.value)f.unit.value=c.unit||'';if(!f.alias.value)f.alias.value=c.alias||'';if(c.sys&&!f.sys.dataset.touched)f.sys.value=c.sys}
-    else if(!f.brand.value&&CAT_BRAND[f.cat.value])f.brand.value=CAT_BRAND[f.cat.value]};
-  f.cat.onchange=()=>{au();lists();fill()};f.name.oninput=()=>{au();lists();fill()};lists();f.sys.onchange=()=>{f.sys.dataset.touched='1'};delete f.sys.dataset.touched;
   for(const k of ['name','spec','unit','plan','alias','brand'])f[k].value=m?(m[k]??''):'';f.cat.value=m?catOf(m):'其他材料';
   $('#matDel').hidden=!m||S.deliveries.some(d=>(d.lines||[]).some(l=>l.matId===m.id));$('#matDlg').showModal()}
 $('#matForm').addEventListener('submit',async e=>{if(!e.submitter||e.submitter.value!=='ok')return;const f=$('#matForm');
   const m=editMat||{id:uid(),projectId:curProj,created:Date.now()};
-  Object.assign(m,{name:f.name.value.trim(),spec:f.spec.value.trim(),unit:f.unit.value.trim(),plan:num(f.plan.value),alias:f.alias.value.trim(),cat:f.cat.value,sys:f.sys.value,brand:f.brand.value.trim()});
+  Object.assign(m,{name:f.name.value.trim(),spec:f.spec.value.trim(),unit:f.unit.value.trim(),plan:num(f.plan.value),alias:f.alias.value.trim(),cat:f.cat.value,brand:f.brand.value.trim()});
   await save('materials',m);toast('已儲存');render()});
 $('#matDel').onclick=async()=>{if(!editMat||!confirm('刪除此品項？'))return;$('#matDlg').close('cancel');await softDelete('materials',editMat);go('mat')};
 
@@ -1478,8 +1448,7 @@ const NORM=s=>String(s||'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();
 const UNITS='支|米|公尺|m|M|個|只|組|套|捲|卷|箱|包|kg|KG|公斤|噸|式|片|盒|條|台|臺|顆|塊|桶|罐|pcs|PCS|EA|ea|本|批|根|座|具';
 function bigramScore(key,line){if(key.length<2)return line.includes(key)?1:0;if(line.includes(key))return 1;
   const bg=s=>{const a=[];for(let i=0;i<s.length-1;i++)a.push(s.slice(i,i+2));return a};const k=bg(key),l=new Set(bg(line));return k.filter(x=>l.has(x)).length/k.length}
-function stripSpec(s,spec){const dz=v=>v.normalize('NFKC').replace(/(\d|[cC²])\s*[x×X*%]\s*(?=\d)/g,'$1x');let x=dz(s);if(spec)x=x.split(dz(spec)).join(' ');
-  x=x.replace(/[x×X*%]\s*\d+(\.\d+)?\s*(M|m|米)(?![a-z²㎡])/g,' ').replace(/\d+\s*C(?![a-z])/gi,' ');   // 電纜長度 ×1200M、芯數 2C 不是數量
+function stripSpec(s,spec){let x=s.normalize('NFKC');if(spec)x=x.replace(spec.normalize('NFKC'),' ');
   return x.replace(/\d+(\.\d+)?\s*(mm2|mm²|㎟|mm|㎜|cm|sq|A|V|W|kVA|HP|"|吋|分|φ|Ø|C|P|芯|心)(?![a-z])/gi,' ').replace(/\d+\/\d+/g,' ').replace(/[φØ#]\s*\d+(\.\d+)?/g,' ')}
 function pickQty(line,unit){
   const re=new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*(${unit?unit.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'|':''}${UNITS})(?![a-zA-Z])`);
@@ -1492,8 +1461,7 @@ const CJKJOIN=s=>String(s||'').normalize('NFKC').replace(/(?<=[^\u0000-\u007f])\
 /* 規格是否出現在這一行：1" 要有英吋記號、1-1/2 這類分數要完整、D110 / 5.5mm² 容許寫法差異 */
 function specHit(spec,raw){
   let s=String(spec||'').normalize('NFKC').replace(/[”″]/g,'"').trim();if(!s)return false;
-  const dim=x=>x.replace(/(\d)\s*[x×X*%]\s*(?=\d)/g,'$1x');s=dim(s);   // 1280×950、1280%950（OCR 誤讀）都當 1280x950
-  const line=dim(String(raw).normalize('NFKC').replace(/[”″“]/g,'"').replace(/\s+/g,' ').toLowerCase()); // 保留空白，避免規格和數量黏在一起
+  const line=String(raw).normalize('NFKC').replace(/[”″“]/g,'"').replace(/\s+/g,' ').toLowerCase(); // 保留空白，避免規格和數量黏在一起
   const rx=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
   if(s.endsWith('"'))return new RegExp(`(?<![\\d/.\\-])${rx(s.slice(0,-1))}\\s*("|吋|in|英吋)`).test(line);
   if(/[\/\-]/.test(s))return new RegExp(`(?<![\\d/.\\-])${rx(s)}(?![\\d/.])`).test(line);
@@ -1516,9 +1484,6 @@ function parseDoc(text){
         const s=bigramScore(k,n)+(sh?.3:0)+k.length*.005; // 規格對上加分；同分時取較長（較精確）的品名
         if(s>bs){bs=s;best=m}}}
     if(best&&bs>=.6){const q=pickQty(stripSpec(raw,best.spec),best.unit);out.push({src:raw,matId:best.id,qty:q?q.qty:'',unit:best.unit,newName:''});used.add(best.id);continue}
-    // 品名讀成亂碼、但讀到夠明確的規格（如 1280x950x180）且只對應一個品項 → 用規格比對，數量留給人填
-    {const sm=mats.filter(m=>String(m.spec||'').length>=6&&!used.has(m.id)&&specHit(m.spec,raw));
-     if(sm.length===1){const m=sm[0],q=pickQty(stripSpec(raw,m.spec),m.unit);out.push({src:raw,matId:m.id,qty:q&&q.unit?q.qty:'',unit:m.unit,newName:''});used.add(m.id);continue}}
     // 未比對到：看起來像「品名＋數量＋單位」的列 → 建議新增品項
     const q=pickQty(stripSpec(raw),'');
     if(q&&q.unit&&/[一-龥A-Za-z]{2,}/.test(raw)&&!/(合計|總計|小計|金額|稅|電話|地址|統編|傳真|日期|單號|頁)/.test(NORM(raw))){
@@ -1528,17 +1493,7 @@ function parseDoc(text){
   }
   return {supplier:sup?sup.replace(/\s+/g,'').replace(/^(.*?(?:有限公司|公司|企業社|商行|商號|實業|工業))(?!股份|有限|公司).*$/,'$1'):'',docNo:no?no[1]:'',docDate:date,rows:out};
 }
-/* 出貨單拍歪、橫躺時自動轉正：先辨識原方向，讀不太出中文就再試 90°／270°／180°，取最可信的方向 */
-function rotCanvas(src,deg){if(!deg)return src;const c=document.createElement('canvas'),q=deg%180!==0;c.width=q?src.height:src.width;c.height=q?src.width:src.height;
-  const g=c.getContext('2d');g.translate(c.width/2,c.height/2);g.rotate(deg*Math.PI/180);g.drawImage(src,-src.width/2,-src.height/2);return c}
-let ocrRot='';
-const ocrScore=d=>{const cjk=(String(d.text||'').match(/[\u4e00-\u9fff]/g)||[]).length;return (d.confidence||0)+Math.min(cjk,80)*.5};
-async function ocrUpright(cv,onTry){let best=null,bd=0;ocrRot='';
-  for(const deg of [0,90,270,180]){onTry&&onTry(deg);const {data}=await tessWorker.recognize(rotCanvas(cv,deg));const sc=ocrScore(data);
-    if(!best||sc>best.sc){best={sc,data};bd=deg}
-    if(deg===0&&data.confidence>=70)break}   // 原方向就讀得很清楚，不用再轉
-  return {text:best.data.text,deg:bd}}
-function prepForOcr(file){return readImg(file).then(im=>{const L=Math.max(im.width,im.height),k=Math.min(3000,Math.max(2400,L))/L,W=Math.round(im.width*k);const c=document.createElement('canvas');c.width=W;c.height=Math.round(im.height*k);
+function prepForOcr(file){return readImg(file).then(im=>{const W=Math.min(2400,Math.max(1600,im.width)),k=W/im.width;const c=document.createElement('canvas');c.width=W;c.height=Math.round(im.height*k);
   const g=c.getContext('2d');g.filter='grayscale(1) contrast(1.4)';g.drawImage(im,0,0,c.width,c.height);return c})}
 $('#docIn').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -1551,10 +1506,10 @@ $('#docIn').onchange=async e=>{
   const cur=ocr;
   try{
     if(!window.Tesseract)await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
-    if(!tessWorker)tessWorker=await Tesseract.createWorker(['chi_tra','eng'],1,{logger:x=>{if(ocr!==cur)return;const b=$('#ocrBar'),t=$('#ocrMsg');if(b)b.style.width=Math.round((x.progress||0)*100)+'%';if(t)t.textContent=x.status==='recognizing text'?(ocrRot||'辨識文字中…'):'載入辨識引擎…'}});
-    const cv=await prepForOcr(f);const {text,deg}=await ocrUpright(cv,d=>{ocrRot=d?`方向不對，轉 ${d}° 再辨識…`:''});cur.deg=deg;
+    if(!tessWorker)tessWorker=await Tesseract.createWorker(['chi_tra','eng'],1,{logger:x=>{if(ocr!==cur)return;const b=$('#ocrBar'),t=$('#ocrMsg');if(b)b.style.width=Math.round((x.progress||0)*100)+'%';if(t)t.textContent=x.status==='recognizing text'?'辨識文字中…':'載入辨識引擎…'}});
+    const cv=await prepForOcr(f);const {data:{text}}=await tessWorker.recognize(cv);
     if(ocr!==cur)return;cur.text=text;Object.assign(cur,parseDoc(text));
-    $('#ocrState').innerHTML=cur.rows.length?`<div class="chip ok">辨識完成${cur.deg?`（已自動轉正 ${cur.deg}°）`:''}，找到 ${cur.rows.length} 項，請核對</div>`:`<div class="chip warn">沒有自動找到品項，請手動新增</div>`;
+    $('#ocrState').innerHTML=cur.rows.length?`<div class="chip ok">辨識完成，找到 ${cur.rows.length} 項，請核對</div>`:`<div class="chip warn">沒有自動找到品項，請手動新增</div>`;
   }catch(err){if(ocr!==cur)return;console.error(err);cur.rows=[];$('#ocrState').innerHTML=`<div class="chip warn" style="white-space:normal">無法自動辨識（${esc(err.message||'需要網路下載辨識引擎')}），請手動輸入</div>`}
   drawOcr();
 };
@@ -1671,13 +1626,13 @@ function renderSettings(){
   const adm=Cloud.on&&Cloud.admin,col=Cloud.on&&isCollab();
   $('#memberBox').hidden=!col;
   if(col)$('#memberBox').innerHTML=`<b>👥 人員名單</b><div class="muted">${adm?'加入後，對方用該 Google 帳號登入就能看排程、回報、拍出貨單。':'您是協作者，可以設定其他人為協作者；加入或移除人員請找管理者。'}</div>
-    <div class="muted">「協作者」可以解鎖已送出的回報讓回報人修正，也可以設定協作者（僅管理者與協作者能設定）。</div>
-    <div class="list">${S.members.map(m=>`<div class="row"><span class="grow">${esc(m.name||'')} ${m.role==='collab'?'<span class="chip ok">協作者</span>':''} <span class="muted">${esc(m.crew||'')} · ${esc(m.id)}</span>${m.sys?` <span class="chip na">負責：${esc(m.sys)}</span>`:''}</span>${adm?`<select class="memsys" data-memsys="${esc(m.id)}" style="max-width:110px"><option value="">負責系統：無</option>${[...SYSTEMS,'其他'].map(g=>`<option ${m.sys===g?'selected':''}>${g}</option>`).join('')}</select>`:''}<button class="btn small" data-collab="${esc(m.id)}">${m.role==='collab'?'取消協作者':'設為協作者'}</button>${adm?`<button class="btn small danger" data-delmem="${esc(m.id)}">移除</button>`:''}</div>`).join('')||'<div class="muted">尚無人員</div>'}</div>
+    <div class="muted">權限由高到低：「協作者」可新增、編輯、刪除派工與待辦，解鎖回報，設定權限；「新增者」可新增、編輯、發布派工與待辦，但不能刪除；「一般人員」只能檢視與回報。</div>
+    <div class="list">${S.members.map(m=>`<div class="row"><span class="grow">${esc(m.name||'')} ${m.role==='collab'?'<span class="chip ok">協作者</span>':m.role==='add'?'<span class="chip na">新增者</span>':''} <span class="muted">${esc(m.crew||'')} · ${esc(m.id)}</span>${m.sys?` <span class="chip na">負責：${esc(m.sys)}</span>`:''}</span>${adm?`<select class="memsys" data-memsys="${esc(m.id)}" style="max-width:110px"><option value="">負責系統：無</option>${[...SYSTEMS,'其他'].map(g=>`<option ${m.sys===g?'selected':''}>${g}</option>`).join('')}</select>`:''}<select data-role="${esc(m.id)}" style="max-width:110px"><option value="" ${!m.role?'selected':''}>一般人員</option><option value="add" ${m.role==='add'?'selected':''}>新增者</option><option value="collab" ${m.role==='collab'?'selected':''}>協作者</option></select>${adm?`<button class="btn small danger" data-delmem="${esc(m.id)}">移除</button>`:''}</div>`).join('')||'<div class="muted">尚無人員</div>'}</div>
     ${adm?`<div class="fields"><input type="email" id="memEmail" placeholder="Google 帳號 email"><input type="text" id="memName" placeholder="姓名"><input type="text" id="memCrew" placeholder="工班（例：電氣）"><select id="memSys"><option value="">負責系統（選填）</option>${[...SYSTEMS,'其他'].map(g=>`<option>${g}</option>`).join('')}</select></div>
     <button class="btn small" id="memAdd">加入</button>`:''}`;
-  if(col)document.querySelectorAll('[data-collab]').forEach(b=>b.onclick=async()=>{if(!isCollab())return toast('僅管理者或協作者可以設定');const m=S.members.find(x=>x.id===b.dataset.collab);if(!m)return;
-    if(m.role==='collab'&&Cloud.user&&m.id===String(Cloud.user.email).toLowerCase()&&!adm&&!confirm('取消自己的協作者身分後，就不能再解鎖回報或設定協作者。確定？'))return;
-    m.role=m.role==='collab'?'':'collab';await save('members',m);toast(m.role?'已設為協作者':'已取消協作者');renderSettings()});
+  if(col)document.querySelectorAll('[data-role]').forEach(b=>b.onchange=async()=>{if(!isCollab())return toast('僅管理者或協作者可以設定');const m=S.members.find(x=>x.id===b.dataset.role);if(!m)return;
+    if(m.role==='collab'&&b.value!=='collab'&&Cloud.user&&m.id===String(Cloud.user.email).toLowerCase()&&!adm&&!confirm('取消自己的協作者身分後，就不能再刪除、解鎖回報或設定權限。確定？')){b.value='collab';return}
+    m.role=b.value;await save('members',m);toast({collab:'已設為協作者',add:'已設為新增者'}[m.role]||'已設為一般人員');renderSettings()});
   if(adm){$('#memAdd').onclick=async()=>{const em=$('#memEmail').value.trim().toLowerCase();if(!/^\S+@\S+\.\S+$/.test(em))return toast('請輸入正確的 email');const old=S.members.find(x=>x.id===em)||{};await save('members',{...old,id:em,name:$('#memName').value.trim(),crew:$('#memCrew').value.trim(),sys:$('#memSys').value});toast('已加入');renderSettings()};
     document.querySelectorAll('[data-memsys]').forEach(sel=>sel.onchange=async()=>{const m=S.members.find(x=>x.id===sel.dataset.memsys);if(!m)return;m.sys=sel.value;await save('members',m);toast(m.sys?`已設定負責系統：${m.sys}`:'已取消負責系統');renderSettings()});
     document.querySelectorAll('[data-delmem]').forEach(b=>b.onclick=async()=>{if(confirm('移除 '+b.dataset.delmem+'？')){await removeDoc('members',b.dataset.delmem);renderSettings()}})}
