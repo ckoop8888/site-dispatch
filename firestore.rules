@@ -96,6 +96,11 @@ service cloud.firestore {
       allow update: if admin() && changedOnly(['deleted', 'deletedBy']);
       allow delete: if admin();
     }
+    // 材料自主檢查（自檢資料）：所有成員可新增、修改；刪除限管理者與協作者
+    match /dp_checks/{id} {
+      allow read, create, update: if member();
+      allow delete: if collab();
+    }
     match /dp_photos/{id} {
       allow read: if member();
       allow create: if member() && request.resource.data.byEmail == request.auth.token.email;
