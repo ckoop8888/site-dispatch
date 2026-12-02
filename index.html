@@ -198,7 +198,7 @@ textarea{min-height:72px;resize:vertical}
 .mph .mdesc{line-height:1.3;height:53mm;font-size:10pt;padding:0}.mph .dls{display:block;max-height:52mm;padding:2px 6px;overflow:hidden}
 .dphoto .dhd{text-align:center;font-size:13pt;margin-bottom:3mm}.dph{width:100%;border-collapse:collapse;table-layout:fixed;break-inside:avoid;margin-top:-1px}
 .dph td{border:1px solid #000;padding:1px 5px;font-size:10pt;vertical-align:middle;line-height:1.25;text-align:center}.dph .dimg{padding:1px;height:76mm}.dph .dimg img{width:100%;height:75mm;display:block}
-.dph .dk,.dph .dv{height:4.6mm;padding:0 5px}.dph .ddesc{text-align:left;vertical-align:top;height:47mm}
+.dph .dk,.dph .dv{height:4.6mm;padding:0 5px}.dph .ddesc{text-align:left;vertical-align:middle;height:47mm}
 @media print{@page{size:A4 portrait;margin:10mm}body{background:#fff!important}body *{visibility:hidden}#ckPrev,#ckPrev *{visibility:visible}#ckPrev{position:absolute;left:0;top:0;width:100%}
   #ckPrev .phmv{display:none!important}#ckPrev .sheet{box-shadow:none;margin:0;padding:0;width:auto;min-height:0;zoom:1!important;page-break-after:always;break-after:page}#ckPrev .sheet:last-child{page-break-after:auto;break-after:auto}#ckPrev tr{break-inside:avoid}}
 .ckbase{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
@@ -1791,7 +1791,7 @@ async function ckExport(c,kind){try{toast('產生 Word 中…');const pj=proj(c.
       /* 說明欄固定高度（約 52×34mm）：依行數自動縮小字級、行距，靠左對齊不再左右撐開 */
       const ds=ckPhotoDesc(c,r,p.tag),pt=fitPt(ds,66,38,11,6,1.15,t=>t!==r.print),pm=b.match(/<w:p\b(?:(?!<w:p\b)[\s\S])*?\{\{P_DESC\}\}[\s\S]*?<\/w:p>/)[0];
       const pq=pm.replace(/<w:sz w:val="\d+"\/>/g,`<w:sz w:val="${Math.round(pt*2)}"/><w:szCs w:val="${Math.round(pt*2)}"/>`).replace(/<w:spacing w:line="\d+" w:lineRule="exact"\/>/,`<w:spacing w:line="${Math.round(pt*20*1.15)}" w:lineRule="exact"/>`).replace('<w:jc w:val="both"/>','<w:jc w:val="left"/>');
-      out.push(xParas(b.replace(pm,pq),'P_DESC',ds))}}
+      const bq=b.replace(pm,pq),ti=bq.lastIndexOf('<w:tcPr>',bq.indexOf('{{P_DESC}}'));out.push(xParas(bq.slice(0,ti)+bq.slice(ti).replace('</w:tcMar></w:tcPr>','</w:tcMar><w:vAlign w:val="center"/></w:tcPr>'),'P_DESC',ds))/* 說明欄上下置中 */}}
     if(!n)return toast('還沒有照片');
     {const a=x.lastIndexOf('<w:tbl>',t0),e=x.indexOf('</w:tbl>',t1)+8,head=x.slice(a,t0),pages=[];for(let i=0;i<out.length;i+=3)pages.push(head+out.slice(i,i+3).join('')+'</w:tbl>');   // 每頁 3 張
       x=x.slice(0,a)+pages.join('<w:p><w:r><w:br w:type="page"/></w:r></w:p>')+x.slice(e)}
