@@ -198,7 +198,7 @@ textarea{min-height:72px;resize:vertical}
 .mph .mdesc{line-height:1.3;height:53mm;font-size:10pt;padding:0}.mph .dls{display:block;max-height:52mm;padding:2px 6px;overflow:hidden}
 .dphoto .dhd{text-align:center;font-size:13pt;margin-bottom:3mm}.dph{width:100%;border-collapse:collapse;table-layout:fixed;break-inside:avoid;margin-top:-1px}
 .dph td{border:1px solid #000;padding:1px 5px;font-size:10pt;vertical-align:middle;line-height:1.25;text-align:center}.dph .dimg{padding:1px;height:76mm}.dph .dimg img{width:100%;height:75mm;display:block}
-.dph .dk,.dph .dv{height:6mm}.dph .ddesc{text-align:left;vertical-align:top;height:40mm}
+.dph .dk,.dph .dv{height:4.6mm;padding:0 5px}.dph .ddesc{text-align:left;vertical-align:top;height:47mm}
 @media print{@page{size:A4 portrait;margin:10mm}body{background:#fff!important}body *{visibility:hidden}#ckPrev,#ckPrev *{visibility:visible}#ckPrev{position:absolute;left:0;top:0;width:100%}
   #ckPrev .phmv{display:none!important}#ckPrev .sheet{box-shadow:none;margin:0;padding:0;width:auto;min-height:0;zoom:1!important;page-break-after:always;break-after:page}#ckPrev .sheet:last-child{page-break-after:auto;break-after:auto}#ckPrev tr{break-inside:avoid}}
 .ckbase{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
@@ -1783,13 +1783,13 @@ async function ckExport(c,kind){try{toast('產生 Word 中…');const pj=proj(c.
     const row=x.match(/<w:tr\b(?:(?!<w:tr\b)[\s\S])*?\{\{I_NAME\}\}[\s\S]*?<\/w:tr>/)[0];
     x=x.replace(row,rows.map(r=>{let q=xParas(row,'I_NAME',ckItemLines(c,r)).replace('{{I_QTY}}',xesc(ckQtyTxt(c,r))).replace('{{I_RES}}','');q=xParas(q,'I_STD',ckStdLines(c,r));return xParas(q,'I_VAL',ckValLines(c,r))}).join(''));
     z.file('word/document.xml',x);await ckDownload(z,`材料設備自主檢查表_${pj.short||''}_${cat}_${String(c.date).replace(/-/g,'')}.docx`)}
-  else{const z=await ckZip('tpl/photo.docx');let x=await z.file('word/document.xml').async('string'),rels=await z.file('word/_rels/document.xml.rels').async('string');
+  else{const z=await ckZip('tpl/photo.docx');let x=(await z.file('word/document.xml').async('string')).replace(/w:w="6091"/g,'w:w="5300"').replace(/w:w="3118"/g,'w:w="3909"').replace(/<w:trHeight w:val="397"\/>/g,'<w:trHeight w:val="300"/>').replace('<w:trHeight w:hRule="exact" w:val="1983"/>','<w:trHeight w:hRule="exact" w:val="2468"/>').replace(/<w:sz w:val="28"\/><w:szCs w:val="28"\/><\/w:rPr><\/w:pPr><\/w:p>/g,'<w:sz w:val="8"/><w:szCs w:val="8"/></w:rPr></w:pPr></w:p>'),/* 照片欄縮窄、說明欄加寬：每項說明維持同一行 */rels=await z.file('word/_rels/document.xml.rels').async('string');
     const t0=x.indexOf('<w:tr'),t1=x.lastIndexOf('</w:tr>')+7,blk=x.slice(t0,t1),out=[],TAGS=c.grp==='other'?CK_TAGS_O:CK_TAGS;let n=0;
-    for(const {x:r,p} of ckPhotoList(c).filter(q=>rows.includes(q.x))){{const data=await getPhoto(p.id);if(!data)continue;n++;const [w,h]=await imgSize(data),MX=3795395,MY=2847340,sc=Math.min(MX/w,MY/h);
+    for(const {x:r,p} of ckPhotoList(c).filter(q=>rows.includes(q.x))){{const data=await getPhoto(p.id);if(!data)continue;n++;const [w,h]=await imgSize(data),MX=3300000,MY=2847340,sc=Math.min(MX/w,MY/h);
       z.file(`word/media/ck${n}.jpeg`,data.split(',')[1],{base64:true});rels=rels.replace('</Relationships>',`<Relationship Id="rIdCk${n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/ck${n}.jpeg"/></Relationships>`);
       const b=blk.replace(/\{\{P_RID\}\}/g,'rIdCk'+n).replace(/\{\{P_CX\}\}/g,Math.round(w*sc)).replace(/\{\{P_CY\}\}/g,Math.round(h*sc)).replace(/\{\{P_DPID\}\}/g,1000+n).replace('{{P_ITEM}}',xesc(c.use||cat)).replace('{{P_DATE}}',xesc(rocDot(c.date)));
       /* 說明欄固定高度（約 52×34mm）：依行數自動縮小字級、行距，靠左對齊不再左右撐開 */
-      const ds=ckPhotoDesc(c,r,p.tag),pt=fitPt(ds,49,33,11,6,1.15),pm=b.match(/<w:p\b(?:(?!<w:p\b)[\s\S])*?\{\{P_DESC\}\}[\s\S]*?<\/w:p>/)[0];
+      const ds=ckPhotoDesc(c,r,p.tag),pt=fitPt(ds,66,39,11,6,1.15,t=>t!==r.print),pm=b.match(/<w:p\b(?:(?!<w:p\b)[\s\S])*?\{\{P_DESC\}\}[\s\S]*?<\/w:p>/)[0];
       const pq=pm.replace(/<w:sz w:val="\d+"\/>/g,`<w:sz w:val="${Math.round(pt*2)}"/><w:szCs w:val="${Math.round(pt*2)}"/>`).replace(/<w:spacing w:line="\d+" w:lineRule="exact"\/>/,`<w:spacing w:line="${Math.round(pt*20*1.15)}" w:lineRule="exact"/>`).replace('<w:jc w:val="both"/>','<w:jc w:val="left"/>');
       out.push(xParas(b.replace(pm,pq),'P_DESC',ds))}}
     if(!n)return toast('還沒有照片');
@@ -1824,10 +1824,10 @@ function ckPhotoText2(c,x,tag){const where=c.loc&&c.loc!=='其他'?c.loc:CK_LOC,
   /* 每張照片都用完整規格說明（比照查驗 APP 照片說明） */
   return {item,where,desc:[`廠牌:${x.brand||''}`,`管徑:${sz}`,`標準:${std}`,`外徑:${od}${mz(v.od,'mm')}`,`厚度:${th}${mz(v.t,'mm')}`,`長度:${ln}${mz(v.len,'cm')}`,...(iq?[`進場數量:${/^[\d.]+$/.test(iq)?iq+'m':iq}`]:[]),...(x.print?['外觀打印:',x.print]:[])]}}
 /* 依實際字寬（標楷體，沒有就用相近字型）算每行折幾行，找出放得下的最大字級；w、h 單位 mm，留 6% 安全邊界 */
-function fitPt(lines,w,h,max,min,lh=1.3){const g=(fitPt.cv=fitPt.cv||document.createElement('canvas')).getContext('2d');
+function fitPt(lines,w,h,max,min,lh=1.3,keep=null){const g=(fitPt.cv=fitPt.cv||document.createElement('canvas')).getContext('2d');
   for(let f=max;f>=min;f-=0.5){g.font=`${f}pt "標楷體","DFKai-SB","BiauKai","Kaiti TC",serif`;const wpx=w/25.4*96*0.94;let n=0;
-    for(const l of lines){const t=String(l||'');if(!t){n++;continue}let cur='',k=1;for(const ch of t){if(g.measureText(cur+ch).width>wpx){k++;cur=ch}else cur+=ch}n+=k}
-    if(n*f*0.3528*lh<=h)return f}return min}
+    let bad=false;for(const l of lines){const t=String(l||'');if(!t){n++;continue}if(keep&&keep(t)&&g.measureText(t).width>wpx){bad=true;break}let cur='',k=1;for(const ch of t){if(g.measureText(cur+ch).width>wpx){k++;cur=ch}else cur+=ch}n+=k}
+    if(!bad&&n*f*0.3528*lh<=h)return f}return min}
 function ckSheetHTML(c){const pj=proj(c.projectId),rows=(c.rows||[]).filter(x=>c.grp==='other'?x.name:x.size),[y,mo,d]=String(c.date).split('-'),br=a=>a.map(esc).join('<br>');
   return `<div class="sheet csheet"><div class="ctop">崇偉營造工程股份有限公司</div><h3>材料/設備自主檢查表</h3><div class="cno">編號：</div>
     <table class="ctab"><colgroup><col style="width:18%"><col style="width:30%"><col style="width:12%"><col style="width:28%"><col style="width:12%"></colgroup>
@@ -1850,9 +1850,9 @@ function ckPhotoPagesHTML(c,srcs){const L=ckPhotoList(c);if(!L.length)return '<d
       <tr><td class="mrw"><div class="mr">查驗項目:${esc(t.item)}</div></td></tr><tr><td class="mrw"><div class="mr">照片位置:${esc(t.where)}</div></td></tr>
       <tr><td class="mdesc" style="font-size:${fitPt(t.desc,72,51,10,6)}pt"><div class="dls">${t.desc.map(l=>`<div class="dl">${esc(l)||'&nbsp;'}</div>`).join('')}</div></td></tr>`}).join('')}</table></div>`).join('')}
   /* 職務宿舍：比照照片貼附表（項目／日期／說明） */
-  return pages.map(pg=>`<div class="sheet dphoto"><div class="dhd">${esc(proj(c.projectId).name)}<br>施工照片</div>${pg.map(({x,p})=>{const ds=ckPhotoDesc(c,x,p.tag);return `<table class="dph"><colgroup><col style="width:66%"><col style="width:34%"></colgroup>
+  return pages.map(pg=>`<div class="sheet dphoto"><div class="dhd">${esc(proj(c.projectId).name)}<br>施工照片</div>${pg.map(({x,p})=>{const ds=ckPhotoDesc(c,x,p.tag);return `<table class="dph"><colgroup><col style="width:58%"><col style="width:42%"></colgroup>
     <tr><td rowspan="6" class="dimg">${mv(p)}${im(p)}</td><td class="dk">項目</td></tr><tr><td class="dv">${esc(c.use||ckCat(c))}</td></tr><tr><td class="dk">日期</td></tr><tr><td class="dv">${rocDot(c.date)}</td></tr><tr><td class="dk">說明</td></tr>
-    <tr><td class="ddesc" style="font-size:${fitPt(ds,52,39,10,6)}pt">${ds.map(esc).join('<br>')}</td></tr></table>`}).join('')}</div>`).join('')}
+    <tr><td class="ddesc" style="font-size:${fitPt(ds,72,47,11,6,1.25,t=>t!==x.print)}pt;line-height:1.25">${ds.map(l=>`<div style="white-space:${l===x.print?'normal':'nowrap'}">${esc(l)||'&nbsp;'}</div>`).join('')}</td></tr></table>`}).join('')}</div>`).join('')}
 async function viewCheckPrint(id){const c0=S.checks.find(x=>x.id===id);if(!c0)return go('mat');const c=(ckDraft&&ckDraft.id===id)?ckDraft:JSON.parse(JSON.stringify(c0));ckDraft=c;
   setTop('列印表單',`${ckCat(c)}・${c.date}`,'chk/'+id);
   const srcs={};$('#app').innerHTML='<div class="empty">載入照片中…</div>';await ckUnband(c);
