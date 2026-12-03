@@ -1956,8 +1956,11 @@ function viewDeliv(id){
 let editMat=null;
 /* 管色（灰／橘）：只有 PVC 管、PVC 另件要選 */
 const COLOR_CATS=['PVC管','PVC另件'];
+/* 管類（PVC管、EMT管、鍍鋅鋼管、HDPE管）單位一律「支」 */
+function pipeUnit(){const f=$('#matForm'),on=PIPE_CATS.includes(f.cat.value);if(on){f.unit.value='支';delete f.unit.dataset.auto}else if(f.unit.readOnly&&f.unit.value==='支')f.unit.value='';f.unit.readOnly=on;
+  document.querySelectorAll('#matMore .mrow .mu').forEach(u=>{if(on)u.value='支';u.readOnly=on})}
 function colorVis(){const f=$('#matForm'),on=COLOR_CATS.includes(f.cat.value);$('#colorBox').hidden=!on;document.querySelectorAll('#matMore .mrow').forEach(d=>d.classList.toggle('hasc',on))}
-$('#matForm').cat.addEventListener('change',colorVis);
+$('#matForm').cat.addEventListener('change',()=>{colorVis();pipeUnit()});
 function openMat(m,title){editMat=m;const f=$('#matForm');$('#matDlgT').textContent=title||(m?'編輯材料品項':'新增材料品項');
   f.cat.innerHTML=MAT_CATS.map(c=>`<option>${c}</option>`).join('');
   f.sys.value=m?matSys(m):'';delete $('#mSysBox').dataset.open;
@@ -2020,7 +2023,7 @@ function openMat(m,title){editMat=m;const f=$('#matForm');$('#matDlgT').textCont
     const fb=FIXED_BRAND[f.cat.value];if(fb){f.brand.value=fb;f.brand.dataset.auto='1'}f.brand.readOnly=!!fb;f.brand.title=fb?'電線廠牌統一為'+fb:'';syncBrand();drawMSys();updLen()};
   const lenAuto=()=>{if(f.len.value&&!f.len.dataset.auto)return;const g=perPiece(f.unit.value,f.cat.value,f.name.value)?lenGuess(f.cat.value,f.name.value,f.spec.value,f.brand.value):0;
     if(g){f.len.value=g;f.len.dataset.auto='1'}else if(f.len.dataset.auto){f.len.value='';delete f.len.dataset.auto}};
-  const updLen=()=>{lenAuto();const pp=perPiece(f.unit.value,f.cat.value,f.name.value),q=num(f.qty.value),L=num(f.len.value);$('#lenBox').hidden=!pp;$('#mtrBox').hidden=!pp;$('#mtrVal').value=pp&&q>0&&L>0?mTxt(q*L):'';$('#mtrOut').hidden=true;$('#matQtyL').textContent=(editMat?'再':'')+(pp?'進場支數':'進場數量')+(editMat?'（加到已進場）':'')};
+  const updLen=()=>{pipeUnit();lenAuto();const pp=perPiece(f.unit.value,f.cat.value,f.name.value),q=num(f.qty.value),L=num(f.len.value);$('#lenBox').hidden=!pp;$('#mtrBox').hidden=!pp;$('#mtrVal').value=pp&&q>0&&L>0?mTxt(q*L):'';$('#mtrOut').hidden=true;$('#matQtyL').textContent=(editMat?'再':'')+(pp?'進場支數':'進場數量')+(editMat?'（加到已進場）':'')};
   const syncBrand=()=>{const sel=$('#brandSel'),opts=BRANDS[f.cat.value]||[],v=f.brand.value.trim(),fixed=!!FIXED_BRAND[f.cat.value];
     sel.innerHTML=opts.map(b=>`<option>${esc(b)}</option>`).join('')+(fixed?'':`<option value="${BRAND_OTHER}">其他（自行輸入）</option>`);
     sel.hidden=!opts.length;sel.disabled=fixed;const listed=opts.includes(v);sel.value=listed?v:BRAND_OTHER;f.brand.hidden=!!opts.length&&(listed||fixed);};
@@ -2052,7 +2055,7 @@ $('#matAddRow').onclick=()=>{const f=$('#matForm'),rows=[...$('#matMore').childr
   const d=document.createElement('div');d.className='mrow';
   d.innerHTML=`<span class="mno"></span><span class="mlb">品名</span><span class="mlb">規格</span><span class="mlb mlbC">管色</span><span class="mlb">單位</span><span class="mlb mlbL">長度(x/m)</span><span class="mlb mlbQ">進場支數</span><span class="mlb mlbM">進場數量</span><span class="mlb"></span><div class="mnc"><select class="mnS" aria-label="品名"></select><input type="text" class="mn" autocomplete="off" placeholder="輸入品名" value="${esc(pv.n)}"></div><div class="msc"><select class="msS" aria-label="規格"></select><input type="text" class="ms" autocomplete="off" placeholder="規格"></div><select class="mc" aria-label="管色"><option value="">管色</option>${['灰','橘'].map(o=>`<option ${pv.c===o?'selected':''}>${o}</option>`).join('')}</select><input type="text" class="mu" placeholder="單位" value="${esc(pv.u)}"><input class="ml" type="number" min="0" step="any" inputmode="decimal" placeholder="例：4" title="長度(x/m)" value="${esc(pv.l||'')}"><input class="mq" type="number" min="0" step="any" inputmode="decimal" placeholder="支數"><input type="text" class="mm" readonly tabindex="-1" placeholder="自動"><button class="btn small danger" type="button" aria-label="刪除此列">✕</button>`;
   const num=()=>[...$('#matMore').children].forEach((x,i)=>x.querySelector('.mno').textContent=`＋ 第 ${i+2} 項（同一張單）`);
-  d.querySelector('button').onclick=()=>{d.remove();num()};$('#matMore').append(d);if(pv.l)d.querySelector('.ml').dataset.auto='1';num();drawRow(d);colorVis();(d.querySelector('.msS').hidden?d.querySelector('.ms'):d.querySelector('.msS')).focus()};
+  d.querySelector('button').onclick=()=>{d.remove();num()};$('#matMore').append(d);if(pv.l)d.querySelector('.ml').dataset.auto='1';num();drawRow(d);colorVis();pipeUnit();(d.querySelector('.msS').hidden?d.querySelector('.ms'):d.querySelector('.msS')).focus()};
 /* 列的一支幾米：沒手填就依記錄自動帶入 */
 /* 長度輸入一次：下方還沒填（或自動帶入）的列跟著帶入 */
 function lenFill(v,from){let on=!from;for(const d of $('#matMore').children){if(d===from){on=true;continue}if(!on)continue;const ml=d.querySelector('.ml');if(!ml.value||ml.dataset.auto){ml.value=v;ml.dataset.auto='1';rowMtr(d)}}}
