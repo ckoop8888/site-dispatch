@@ -335,6 +335,7 @@ dialog::backdrop{background:rgba(10,20,28,.55)}
 .cppanel .back{color:var(--c);font-weight:700;border-bottom:1px solid var(--line);border-radius:7px 7px 0 0;margin-bottom:4px}.pick2 select{flex:1;min-width:0}.pick2 #grpSel{flex:.7}
 #matForm .field select+input,#matForm .pick2+input{margin-top:6px}
 .mrow.nolen{grid-template-columns:1.8fr 1.2fr .65fr .9fr auto}
+.mrow.hasc{grid-template-columns:1.45fr 1.05fr 1fr .6fr .85fr .85fr auto}.mrow.hasc.nolen{grid-template-columns:1.5fr 1.1fr 1fr .6fr .9fr auto}.mrow:not(.hasc) .mc,.mrow:not(.hasc) .mlbC{display:none}
 .mrow{display:grid;grid-template-columns:1.8fr 1.2fr .65fr .95fr .9fr auto;gap:6px;align-items:center;margin:0 0 8px;padding:8px;border:1.5px solid var(--accent);border-left-width:5px;border-radius:8px;background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
 .mrow .mlb{font-size:12px;color:var(--ink-2);margin-bottom:-3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mrow.nolen .mlbL{display:none}
 .mrow .mno{grid-column:1/-1;font-size:13px;font-weight:700;color:var(--accent)}
@@ -422,7 +423,7 @@ dialog::backdrop{background:rgba(10,20,28,.55)}
     <label class="field" id="lenBox"><span>長度(x/米)</span><input type="number" name="len" min="0" step="any" inputmode="decimal" placeholder="例：4"></label>
   </div>
   <div id="mtrOut" class="mtr" hidden></div>
-  <label class="field"><span>出貨單上的其他寫法（逗號分隔，幫助自動辨識）</span><input type="text" name="alias" placeholder="例：硬質管,PVC管"></label>
+  <label class="field" hidden><span>出貨單上的其他寫法（逗號分隔，幫助自動辨識）</span><input type="text" name="alias" placeholder="例：硬質管,PVC管"></label>
   <div id="matMoreBox"><div id="matMore"></div><datalist id="matSpecAll"></datalist>
     <button class="btn small" type="button" id="matAddRow">＋ 再加一項（同一張單的其他品項，沿用上方系統／類別／廠牌）</button></div>
   <div class="acts"><button class="btn danger" type="button" id="matDel" hidden>刪除</button><span class="grow"></span><button class="btn" value="cancel" formnovalidate>取消</button><button class="btn primary" value="ok">儲存</button></div>
@@ -1954,7 +1955,7 @@ function viewDeliv(id){
 let editMat=null;
 /* 管色（灰／橘）：只有 PVC 管、PVC 另件要選 */
 const COLOR_CATS=['PVC管','PVC另件'];
-function colorVis(){const f=$('#matForm');$('#colorBox').hidden=!COLOR_CATS.includes(f.cat.value)}
+function colorVis(){const f=$('#matForm'),on=COLOR_CATS.includes(f.cat.value);$('#colorBox').hidden=!on;document.querySelectorAll('#matMore .mrow').forEach(d=>d.classList.toggle('hasc',on))}
 $('#matForm').cat.addEventListener('change',colorVis);
 function openMat(m,title){editMat=m;const f=$('#matForm');$('#matDlgT').textContent=title||(m?'編輯材料品項':'新增材料品項');
   f.cat.innerHTML=MAT_CATS.map(c=>`<option>${c}</option>`).join('');
@@ -2042,16 +2043,18 @@ function openMat(m,title){editMat=m;const f=$('#matForm');$('#matDlgT').textCont
   const drawCats=keepOld=>{const cur=f.cat.value,l=catsFor(f.sys.value);if(keepOld&&cur&&!l.includes(cur))l.splice(l.length-1,0,cur);
     f.cat.innerHTML=l.map(c=>`<option>${c}</option>`).join('');f.cat.value=l.includes(cur)?cur:'其他材料'};
   delete $('#nameSel').dataset.other;delete $('#specSel').dataset.other;
-  f.cat.onchange=()=>{const nm=f.name.value.trim();if(MAT_CATALOG.some(x=>x.name===nm&&x.cat!==f.cat.value)){f.name.value='';f.spec.value=''}au();lists();fill()};f.name.oninput=()=>{au();lists();fill()};lists();f.sys.onchange=()=>{f.sys.dataset.touched='1';drawCats();fill()};f.brand.oninput=()=>{delete f.brand.dataset.auto};delete f.brand.dataset.auto;for(const k of ['unit','alias']){f[k].oninput=()=>{delete f[k].dataset.auto;updLen()};delete f[k].dataset.auto}f.qty.oninput=updLen;f.len.oninput=()=>{delete f.len.dataset.auto;updLen()};delete f.len.dataset.auto;f.spec.addEventListener('input',updLen);delete f.sys.dataset.touched;
+  f.cat.onchange=()=>{const nm=f.name.value.trim();if(MAT_CATALOG.some(x=>x.name===nm&&x.cat!==f.cat.value)){f.name.value='';f.spec.value=''}au();lists();fill()};f.name.oninput=()=>{au();lists();fill()};lists();f.sys.onchange=()=>{f.sys.dataset.touched='1';drawCats();fill()};f.brand.oninput=()=>{delete f.brand.dataset.auto};delete f.brand.dataset.auto;for(const k of ['unit','alias']){f[k].oninput=()=>{delete f[k].dataset.auto;updLen()};delete f[k].dataset.auto}f.qty.oninput=updLen;f.len.oninput=()=>{delete f.len.dataset.auto;updLen();lenFill(f.len.value)};delete f.len.dataset.auto;f.spec.addEventListener('input',updLen);delete f.sys.dataset.touched;
   f.qty.value='';f.len.value=m&&m.len||'';$('#matMore').innerHTML='';$('#matMoreBox').hidden=!!m;$('#matQtyL').textContent=m?'再進場數量（加到已進場）':'進場數量';for(const k of ['name','spec','unit','alias','brand'])f[k].value=m?(m[k]??''):'';f.color.value=m&&m.color||'';f.cat.value=m?catOf(m):'其他材料';
   $('#matDel').hidden=!m;{const fb=FIXED_BRAND[f.cat.value];if(fb){f.brand.value=fb;f.brand.dataset.auto='1'}f.brand.readOnly=!!fb;drawCats(!!m);lists();syncBrand();drawMSys();updLen();colorVis()}$('#matDlg').showModal()}
 $('#matAddRow').onclick=()=>{const f=$('#matForm'),rows=[...$('#matMore').children],last=rows[rows.length-1];
-  const pv=last?{n:last.querySelector('.mn').value,u:last.querySelector('.mu').value,l:last.querySelector('.ml').value}:{n:f.name.value,u:f.unit.value,l:f.len.value};   // 預設沿用上一列品名、單位（常見：同管材不同管徑）
+  const pv=last?{n:last.querySelector('.mn').value,u:last.querySelector('.mu').value,l:last.querySelector('.ml').value,c:last.querySelector('.mc').value}:{n:f.name.value,u:f.unit.value,l:f.len.value,c:f.color.value};   // 預設沿用上一列品名、單位（常見：同管材不同管徑）
   const d=document.createElement('div');d.className='mrow';
-  d.innerHTML=`<span class="mno"></span><span class="mlb">品名</span><span class="mlb">規格</span><span class="mlb">單位</span><span class="mlb mlbL">長度(x/米)</span><span class="mlb">進場數量</span><span class="mlb"></span><div class="mnc"><select class="mnS" aria-label="品名"></select><input type="text" class="mn" autocomplete="off" placeholder="輸入品名" value="${esc(pv.n)}"></div><div class="msc"><select class="msS" aria-label="規格"></select><input type="text" class="ms" autocomplete="off" placeholder="規格"></div><input type="text" class="mu" placeholder="單位" value="${esc(pv.u)}"><input class="ml" type="number" min="0" step="any" inputmode="decimal" placeholder="例：4" title="長度(x/米)" value="${esc(pv.l||'')}"><input class="mq" type="number" min="0" step="any" inputmode="decimal" placeholder="數量"><button class="btn small danger" type="button" aria-label="刪除此列">✕</button>`;
+  d.innerHTML=`<span class="mno"></span><span class="mlb">品名</span><span class="mlb">規格</span><span class="mlb mlbC">管色</span><span class="mlb">單位</span><span class="mlb mlbL">長度(x/米)</span><span class="mlb">進場數量</span><span class="mlb"></span><div class="mnc"><select class="mnS" aria-label="品名"></select><input type="text" class="mn" autocomplete="off" placeholder="輸入品名" value="${esc(pv.n)}"></div><div class="msc"><select class="msS" aria-label="規格"></select><input type="text" class="ms" autocomplete="off" placeholder="規格"></div><select class="mc" aria-label="管色"><option value="">管色</option>${['灰','橘'].map(o=>`<option ${pv.c===o?'selected':''}>${o}</option>`).join('')}</select><input type="text" class="mu" placeholder="單位" value="${esc(pv.u)}"><input class="ml" type="number" min="0" step="any" inputmode="decimal" placeholder="例：4" title="長度(x/米)" value="${esc(pv.l||'')}"><input class="mq" type="number" min="0" step="any" inputmode="decimal" placeholder="數量"><button class="btn small danger" type="button" aria-label="刪除此列">✕</button>`;
   const num=()=>[...$('#matMore').children].forEach((x,i)=>x.querySelector('.mno').textContent=`＋ 第 ${i+2} 項（同一張單）`);
-  d.querySelector('button').onclick=()=>{d.remove();num()};$('#matMore').append(d);num();drawRow(d);(d.querySelector('.msS').hidden?d.querySelector('.ms'):d.querySelector('.msS')).focus()};
+  d.querySelector('button').onclick=()=>{d.remove();num()};$('#matMore').append(d);if(pv.l)d.querySelector('.ml').dataset.auto='1';num();drawRow(d);colorVis();(d.querySelector('.msS').hidden?d.querySelector('.ms'):d.querySelector('.msS')).focus()};
 /* 列的一支幾米：沒手填就依記錄自動帶入 */
+/* 長度輸入一次：下方還沒填（或自動帶入）的列跟著帶入 */
+function lenFill(v,from){let on=!from;for(const d of $('#matMore').children){if(d===from){on=true;continue}if(!on)continue;const ml=d.querySelector('.ml');if(!ml.value||ml.dataset.auto){ml.value=v;ml.dataset.auto='1'}}}
 function rowLen(d){const f=$('#matForm'),ml=d.querySelector('.ml');if(ml.value&&!ml.dataset.auto)return;const g=lenGuess(f.cat.value,d.querySelector('.mn').value,d.querySelector('.ms').value,f.brand.value);if(g){ml.value=g;ml.dataset.auto='1'}}
 /* 「再加一項」各列的品名／規格下拉（依上方類別的預設品項；可選其他自行輸入） */
 function drawRow(d){const f=$('#matForm'),O='__other',op=(v,t)=>`<option value="${esc(v)}">${esc(t??v)}</option>`;
@@ -2064,21 +2067,21 @@ function drawRow(d){const f=$('#matForm'),O='__other',op=(v,t)=>`<option value="
   nS.onchange=()=>{const x=nS.value;if(x===O){nS.dataset.other='1';mn.value=''}else{delete nS.dataset.other;mn.value=x;const c=l.find(y=>y.name===x);if(c&&c.unit)mu.value=c.unit}
     ms.value='';delete sS.dataset.other;drawRow(d);rowLen(d);if(x===O)mn.focus()};
   sS.onchange=()=>{const x=sS.value;if(x===O){sS.dataset.other='1';ms.value='';drawRow(d);ms.focus()}else{delete sS.dataset.other;ms.value=x;drawRow(d)}rowLen(d)};
-  const ml=d.querySelector('.ml');ml.oninput=()=>delete ml.dataset.auto;ml.hidden=!isPipe(f.cat.value,mn.value);d.classList.toggle('nolen',ml.hidden);
+  const ml=d.querySelector('.ml');ml.oninput=()=>{delete ml.dataset.auto;lenFill(ml.value,d)};ml.hidden=!isPipe(f.cat.value,mn.value);d.classList.toggle('nolen',ml.hidden);
   mn.oninput=()=>{const h=!isPipe(f.cat.value,mn.value);ml.hidden=h;d.classList.toggle('nolen',h)}}
 $('#matForm').addEventListener('submit',async e=>{if(!e.submitter||e.submitter.value!=='ok')return;const f=$('#matForm');
   if(!f.name.value.trim()){e.preventDefault();toast('請先選擇或輸入品名');const b=$('#namePick');if(!b.hidden)b.querySelector('.cpbtn').click();else if(!$('#nameSel').hidden)$('#nameSel').focus();else f.name.focus();return}
-  const same=(n,sp)=>!editMat&&matsOf(curProj).find(x=>NORM(x.name)===NORM(n)&&NORM(x.spec)===NORM(sp));   // 已有同名同規格就沿用，不重複建立
-  const m=same(f.name.value.trim(),f.spec.value.trim())||editMat||{id:uid(),projectId:curProj,created:Date.now()};
+  const same=(n,sp,col='')=>{if(editMat)return null;const l=matsOf(curProj).filter(x=>NORM(x.name)===NORM(n)&&NORM(x.spec)===NORM(sp));const x=l.find(y=>(y.color||'')===(col||''))||(col?l.find(y=>!y.color):null);if(x&&col&&!x.color){x.color=col;x._cset=1}return x||null};   // 同名同規格（同管色）就沿用；舊品項沒管色就補上   // 已有同名同規格就沿用，不重複建立
+  const m=same(f.name.value.trim(),f.spec.value.trim(),COLOR_CATS.includes(f.cat.value)?f.color.value:'')||editMat||{id:uid(),projectId:curProj,created:Date.now()};
   Object.assign(m,{name:f.name.value.trim(),spec:f.spec.value.trim(),unit:f.unit.value.trim(),len:perPiece(f.unit.value,f.cat.value,f.name.value)&&num(f.len.value)>0?num(f.len.value):(m.len||null),alias:f.alias.value.trim(),cat:f.cat.value,sys:f.sys.value,brand:FIXED_BRAND[f.cat.value]||f.brand.value.trim(),color:COLOR_CATS.includes(f.cat.value)?f.color.value:''});
   await save('materials',m);
   const lines=[],ln=(x,q)=>{if(q>0){const L=perPiece(x.unit,x.cat,x.name)&&num(x.len)>0?num(x.len):0;lines.push({matId:x.id,name:[x.name,x.spec].filter(Boolean).join(' '),qty:q,unit:x.unit||'',...(L?{len:L,m:Math.round(q*L*100)/100}:{})})}};ln(m,num(f.qty.value));
   let n=1;
-  for(const d of editMat?[]:$('#matMore').children){const nm=d.querySelector('.mn').value.trim(),sp=d.querySelector('.ms').value.trim();if(!nm)continue;
+  for(const d of editMat?[]:$('#matMore').children){const nm=d.querySelector('.mn').value.trim(),sp=d.querySelector('.ms').value.trim(),col=COLOR_CATS.includes(m.cat)?d.querySelector('.mc').value:'';if(!nm)continue;
     const c=MAT_CATALOG.find(x=>x.cat===m.cat&&x.name===nm&&(x.spec||'')===sp);
-    const x=same(nm,sp)||{id:uid(),projectId:curProj,created:Date.now(),cat:m.cat,sys:m.sys,brand:m.brand,color:m.color||'',name:nm,spec:sp,unit:d.querySelector('.mu').value.trim()||(c&&c.unit)||m.unit,alias:c?c.alias||'':(nm===m.name?m.alias:''),...(c?{ord:c.ord}:{})};
+    const x=same(nm,sp,col)||{id:uid(),projectId:curProj,created:Date.now(),cat:m.cat,sys:m.sys,brand:m.brand,color:col,name:nm,spec:sp,unit:d.querySelector('.mu').value.trim()||(c&&c.unit)||m.unit,alias:c?c.alias||'':(nm===m.name?m.alias:''),...(c?{ord:c.ord}:{})};
     {const L=num(d.querySelector('.ml').value);if(L>0&&perPiece(x.unit,x.cat,x.name)&&x.len!==L){x.len=L;if(x.updated)await save('materials',x)}}
-    if(!x.updated)await save('materials',x);n++;ln(x,num(d.querySelector('.mq').value))}
+    if(!x.updated||x._cset){delete x._cset;await save('materials',x)}n++;ln(x,num(d.querySelector('.mq').value))}
   if(lines.length)await save('deliveries',{id:uid(),projectId:m.projectId,at:Date.now(),byName:me().name,supplier:m.brand||'',docNo:'',docDate:today(),manual:true,lines});
   toast(lines.length?`已儲存 ${n} 個品項，登錄進場 ${lines.length} 項`:`已儲存 ${n} 個品項`);render()});
 $('#matDel').onclick=async()=>{if(!editMat)return;const nd=S.deliveries.filter(d=>matOnlyDeliv(d,editMat.id)).length;
