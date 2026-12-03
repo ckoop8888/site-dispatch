@@ -412,6 +412,7 @@ dialog::backdrop{background:rgba(10,20,28,.55)}
   </div>
   <div class="fields">
     <label class="field"><span>廠牌</span><select id="brandSel"></select><input type="text" name="brand" placeholder="請輸入廠牌" style="margin-top:6px"></label>
+    <label class="field" id="colorBox" hidden><span>管色</span><select name="color"><option value="">請選擇</option><option>灰</option><option>橘</option></select></label>
   </div>
   <div class="field"><span>品名</span><div class="pick2"><select id="grpSel" aria-label="分類" hidden></select><select id="nameSel" aria-label="品名"></select><div class="cpick" id="namePick" hidden><button type="button" class="cpbtn" aria-haspopup="menu"></button><div class="cppanel" role="menu" hidden></div><div class="cpsub" role="menu" hidden></div></div></div><input type="text" name="name" list="matNameList" autocomplete="off" placeholder="請輸入品名"><datalist id="matNameList"></datalist></div>
   <div class="fields">
@@ -1447,17 +1448,17 @@ async function sendReport(){
 
 /* ----- 材料進場 ----- */
 function matRow(m){const r=recvOf(m.id),pc=m.plan?Math.min(100,r/m.plan*100):0;
-  return `<tr data-go="matitem/${m.id}" style="cursor:pointer"><td>${sysTags(matSys(m))}<b>${esc(m.name)}</b> <span class="muted">${esc(m.spec)}</span>${matBrand(m)?`<div class="muted" style="font-size:12px">${esc(matBrand(m))}</div>`:''}${r?(checksOf(m.id).length?'<div><span class="chip ok" style="font-size:11px">✅ 已填寫自檢表</span></div>':'<div><span class="chip ng" style="font-size:11px">⚠ 未填寫自檢表</span></div>'):''}${m.plan?`<div class="bar ${r>m.plan?'over':''}" style="margin-top:4px"><i style="width:${pc}%"></i></div>`:''}</td><td class="n">${uninspQty(m.id)?'<div class="unck">未查驗</div>':''}${r?fmtN(r)+' '+esc(m.unit):'—'}${recvM(m.id)?`<div class="muted" style="font-size:11px">${mTxt(recvM(m.id))}</div>`:''}</td></tr>`}
+  return `<tr data-go="matitem/${m.id}" style="cursor:pointer"><td>${sysTags(matSys(m))}<b>${esc(m.name)}</b> <span class="muted">${esc(m.spec)}${m.color?`（${esc(m.color)}）`:''}</span>${matBrand(m)?`<div class="muted" style="font-size:12px">${esc(matBrand(m))}</div>`:''}${r?(checksOf(m.id).length?'<div><span class="chip ok" style="font-size:11px">✅ 已填寫自檢表</span></div>':'<div><span class="chip ng" style="font-size:11px">⚠ 未填寫自檢表</span></div>'):''}${m.plan?`<div class="bar ${r>m.plan?'over':''}" style="margin-top:4px"><i style="width:${pc}%"></i></div>`:''}</td><td class="n">${uninspQty(m.id)?'<div class="unck">未查驗</div>':''}${r?fmtN(r)+' '+esc(m.unit):'—'}${recvM(m.id)?`<div class="muted" style="font-size:11px">${mTxt(recvM(m.id))}</div>`:''}</td></tr>`}
 /* 同一張進場單的同類品項合併成一筆顯示（例：PVC(B) 1-1/2 與 2"），自檢表可一起新增 */
 function matBundles(list){const ids=new Set(list.map(m=>m.id)),P={},f=x=>P[x]===x?x:(P[x]=f(P[x]));list.forEach(m=>P[m.id]=m.id);
-  const byId=Object.fromEntries(list.map(m=>[m.id,m])),key=m=>catOf(m)+'|'+(grpOf(ckType(m))||m.name);
+  const byId=Object.fromEntries(list.map(m=>[m.id,m])),key=m=>catOf(m)+'|'+(grpOf(ckType(m))||m.name)+'|'+(m.color||'');
   for(const d of S.deliveries){if(d.deleted)continue;const ls=[...new Set((d.lines||[]).map(l=>l.matId).filter(i=>ids.has(i)))];
     for(let i=0;i<ls.length;i++)for(let j=i+1;j<ls.length;j++)if(key(byId[ls[i]])===key(byId[ls[j]]))P[f(ls[j])]=f(ls[i])}
   const g={};for(const m of list)(g[f(m.id)]=g[f(m.id)]||[]).push(m);return Object.values(g)}
 const bundleOf=m=>matBundles(matsOf(m.projectId).filter(x=>recvOf(x.id)>0)).find(b=>b.some(x=>x.id===m.id))||[m];
 function matRowG(ms){if(ms.length===1)return matRow(ms[0]);const m=ms[0],ck=ms.filter(x=>checksOf(x.id).length).length,un=ms.reduce((a,x)=>a+uninspQty(x.id),0);
   const nm=[...new Set(ms.map(x=>x.name))].join('／');
-  return `<tr data-go="matitem/${ms.map(x=>x.id).join(',')}" style="cursor:pointer"><td>${sysTags([...new Set(ms.flatMap(x=>String(matSys(x)||'').split('＋')).filter(Boolean))].join('＋'))}<b>${esc(nm)}</b> <span class="muted">${ms.map(x=>esc(x.spec)).join('、')}</span>${matBrand(m)?`<div class="muted" style="font-size:12px">${esc(matBrand(m))}</div>`:''}<div><span class="chip ${ck===ms.length?'ok':'ng'}" style="font-size:11px">${ck===ms.length?'✅ 已填寫自檢表':'⚠ 未填寫自檢表'}</span></div></td>
+  return `<tr data-go="matitem/${ms.map(x=>x.id).join(',')}" style="cursor:pointer"><td>${sysTags([...new Set(ms.flatMap(x=>String(matSys(x)||'').split('＋')).filter(Boolean))].join('＋'))}<b>${esc(nm)}</b> <span class="muted">${ms.map(x=>esc(x.spec)).join('、')}${m.color?`（${esc(m.color)}）`:''}</span>${matBrand(m)?`<div class="muted" style="font-size:12px">${esc(matBrand(m))}</div>`:''}<div><span class="chip ${ck===ms.length?'ok':'ng'}" style="font-size:11px">${ck===ms.length?'✅ 已填寫自檢表':'⚠ 未填寫自檢表'}</span></div></td>
     <td class="n">${un?'<div class="unck">未查驗</div>':''}${ms.map(x=>`<div class="num" style="white-space:nowrap"><span class="muted" style="font-size:12px">${esc(x.spec)}</span> ${fmtN(recvOf(x.id))} ${esc(x.unit)}${recvM(x.id)?` <span class="muted" style="font-size:11px">${mTxt(recvM(x.id))}</span>`:''}</div>`).join('')}</td></tr>`}
 /* 指定的品項（auto）不用按「比照查驗 APP 建立」：管理者打開材料進場時自動建立；每台裝置只建一次，之後刪除不會再冒出來 */
 async function seedAutoMats(pid){if(!isAdmin()||seedAutoMats.busy)return;
@@ -1546,7 +1547,11 @@ const EMT_IN={'E19':'1/2"','E25':'3/4"','E31':'1"','E39':'1-1/4"','E51':'1-1/2"'
 const CK_TAGS=['總覽','外徑','厚度','長度','外觀打印'],CK_TAGS_O=['總覽','規格','外觀','廠牌'],CK_LOC='機電材料置放區';
 const r2c=x=>Math.round(x*100)/100;
 /* 廠牌與外觀打印依管種＋管徑各自記住（同查驗 APP pipeMem） */
-const ckMem=()=>{try{return JSON.parse(LS.get('ckPipeMem')||'{}')}catch(e){return {}}};
+const ckMem=()=>{try{const m=JSON.parse(LS.get('ckPipeMem')||'{}');for(const k in m)if(m[k]&&m[k].print)m[k].print=ckFixPrint(m[k].print);return m}catch(e){return {}}};
+/* EMT 外觀打印拿掉「CPD1350」（舊資料開啟時自動更正） */
+const ckFixPrint=t=>String(t||'').replace(/鑫陽\s*CPD1350\s+/,'鑫陽 ');
+async function ckFixCheck(c){let ch=false;for(const x of c.rows||[]){const v=ckFixPrint(x.print);if(x.print&&v!==x.print){x.print=v;ch=true}}
+  if(ch){const y=JSON.parse(JSON.stringify(c));delete y._new;delete y._from;delete y._dirty;await save('checks',y)}return ch}
 function ckMemSave(x){if(!x.sub||!x.size)return;const m=ckMem();m[x.sub+'|'+x.size]={brand:x.brand,print:x.print,color:x.color};LS.set('ckPipeMem',JSON.stringify(m))}
 function ckType(m){const n=String(m.name||'').normalize('NFKC').toUpperCase().replace(/\s+/g,'');
   if(/EMT/.test(n)||catOf(m)==='EMT管')return 'emt';if(/HDPE/.test(n))return 'hdpe';if(/6445|SGP/.test(n))return 'gi6445';if(/4626|SCH40|STPG/.test(n))return 'gi4626';
@@ -1570,7 +1575,7 @@ function ckPrint(sub,size,len){const mm=nomMm(sub,size);if(sub==='hdpe')return '
   if(sub==='pvcE')return `南亞 CNS1302 1051E 電線導管PVC管 R73045 ${mm}mm×${L}M`;
   if(sub==='gi6445')return `KHC高興昌 CNS6445 ${size}B*20 SGP-E-G 第6538號 R74826`;
   if(sub==='gi4626')return `KHC高興昌 CNS4626 ${size}BXSCH40X6MSTRG410-E-G 第6644號 R74826`;
-  if(sub==='emt')return `鑫陽 CPD1350 CNS 2606 C4060 EMT ${size} x ${len||3.66}m 台正字第7750號 HT: P66901400 R74822`;   /* 比照現場 EMT 管身印字 */
+  if(sub==='emt')return `鑫陽 CNS 2606 C4060 EMT ${size} x ${len||3.66}m 台正字第7750號 HT: P66901400 R74822`;   /* 比照現場 EMT 管身印字 */
   return ''}
 /* 判定（同查驗 APP pipeJudge） */
 function ckJudge(x){const v=x.val||{},s=x.std||{},n=q=>{const y=parseFloat(String(q??'').replace(/[^\d.\-]/g,''));return isNaN(y)?null:y};
@@ -1587,7 +1592,7 @@ const ckOdTxt=s=>s.od!==''&&s.od!=null?`${s.od}${s.odTol!==''&&s.odTol!=null?'±
 const rocDot=d=>{const [y,m,dd]=String(d||'').split('-');return y?`${+y-1911}.${m}.${dd}`:''};
 function ckNewRow(sub,size,m){const s=sub&&size?ckStdFor(sub,size)||{}:{},grp=grpOf(sub);
   const row={id:'r-'+uid(),sub,size:size||'',color:/^pvc/.test(sub)?'灰':'',std:{od:'',odTol:'',t:'',tPlus:'',tMinus:'',len:'',...s},val:{od:'',t:'',len:''},qty:'',inQty:'',brand:grp?CK_GRP[grp].brand:'',print:'',photos:[]};
-  row.print=ckPrint(sub,row.size,row.std.len);if(m){row.matId=m.id;if(matBrand(m))row.brand=matBrand(m)}return row}
+  row.print=ckPrint(sub,row.size,row.std.len);if(m){row.matId=m.id;if(matBrand(m))row.brand=matBrand(m);if(m.color&&/^pvc/.test(sub))row.color=m.color}return row}
 /* 進場數量 m＝抽驗數量 × 標準長度（手動改過就不再自動換算） */
 function ckInQty(x){if(x.inQtyManual)return;const q=parseFloat(x.qty),L=parseFloat(x.std&&x.std.len);x.inQty=q>0&&L>0?String(r2c(q*L)):''}
 function ckNewOther(m){return {id:'r-'+uid(),matId:m&&m.id,name:m?m.name:'',spec:m?m.spec||'':'',std:{spec:m?m.spec||'':'',look:''},val:{spec:'',look:''},qty:'',inQty:m?`${fmtN(recvOf(m.id))}${m.unit||''}`:'',brand:m?matBrand(m):'',print:'',photos:[]}}
@@ -1620,7 +1625,7 @@ document.addEventListener('pointerup',e=>{const dr=ckDr;if(!dr)return;if(!dr.on)
 let ckDraft=null;
 function viewCheck(id){
   let c;if(id.startsWith('new-')){const ids=id.slice(4),ms=ids.split(',').map(i=>S.materials.find(x=>x.id===i)).filter(Boolean),m=ms[0];if(!m)return go('mat');if(!ckDraft||!ckDraft._new||ckDraft._from!==ids){const nc=newCheck(m);for(const o of ms.slice(1)){const sb=ckType(o);nc.rows.push(nc.grp!=='other'&&sb?ckNewRow(sb,ckSize(sb,o.spec),o):ckNewOther(o))}ckDraft={...nc,_new:1,_from:ids}}c=ckDraft}
-  else{const o=S.checks.find(x=>x.id===id);if(!o)return go('mat');if(!ckDraft||ckDraft.id!==o.id){ckDraft=JSON.parse(JSON.stringify(o));const cd=ckDraft;ckUnband(cd).then(ch=>{if(ch&&ckDraft===cd&&location.hash==='#chk/'+id){const y=scrollY;viewCheck(id);scrollTo(0,y)}})}c=ckDraft}
+  else{const o=S.checks.find(x=>x.id===id);if(!o)return go('mat');if(!ckDraft||ckDraft.id!==o.id){ckDraft=JSON.parse(JSON.stringify(o));const cd=ckDraft;ckFixCheck(cd);ckUnband(cd).then(ch=>{if(ch&&ckDraft===cd&&location.hash==='#chk/'+id){const y=scrollY;viewCheck(id);scrollTo(0,y)}})}c=ckDraft}
   const pipe=c.grp!=='other',G=CK_GRP[c.grp],v=x=>esc(x??''),res=ckRes(c);
   setTop('自主檢查・'+(pipe?G.cat:c.matName||'材料'),proj(c.projectId).name,c._from?'matitem/'+c._from:'mat');
   const mk=x=>x==null?'':x?'<b class="good">✓</b>':'<b class="bad">✗</b>';
@@ -1856,7 +1861,7 @@ function ckPhotoPagesHTML(c,srcs){const L=ckPhotoList(c);if(!L.length)return '<d
     <tr><td class="ddesc" style="font-size:${fitPt(ds,60,42,11,6,1.25,t=>t!==x.print)}pt;line-height:1.25">${ds.map(l=>`<div style="white-space:${l===x.print?'normal':'nowrap'}">${esc(l)||'&nbsp;'}</div>`).join('')}</td></tr></table>`}).join('')}</div>`).join('')}
 async function viewCheckPrint(id){const c0=S.checks.find(x=>x.id===id);if(!c0)return go('mat');const c=(ckDraft&&ckDraft.id===id)?ckDraft:JSON.parse(JSON.stringify(c0));ckDraft=c;
   setTop('列印表單',`${ckCat(c)}・${c.date}`,'chk/'+id);
-  const srcs={};$('#app').innerHTML='<div class="empty">載入照片中…</div>';await ckUnband(c);
+  const srcs={};$('#app').innerHTML='<div class="empty">載入照片中…</div>';await ckFixCheck(c);await ckUnband(c);
   for(const {p} of ckPhotoList(c))srcs[p.id]=await getPhoto(p.id);
   if(location.hash!=='#ckprint/'+id)return;
   /* 表單一律以 A4（210×297mm）顯示，螢幕較窄時等比例縮小 */
@@ -1947,6 +1952,10 @@ function viewDeliv(id){
   setBar('');
 }
 let editMat=null;
+/* 管色（灰／橘）：只有 PVC 管、PVC 另件要選 */
+const COLOR_CATS=['PVC管','PVC另件'];
+function colorVis(){const f=$('#matForm');$('#colorBox').hidden=!COLOR_CATS.includes(f.cat.value)}
+$('#matForm').cat.addEventListener('change',colorVis);
 function openMat(m){editMat=m;const f=$('#matForm');$('#matDlgT').textContent=m?'編輯材料品項':'新增材料品項';
   f.cat.innerHTML=MAT_CATS.map(c=>`<option>${c}</option>`).join('');
   f.sys.value=m?matSys(m):'';delete $('#mSysBox').dataset.open;
@@ -2034,8 +2043,8 @@ function openMat(m){editMat=m;const f=$('#matForm');$('#matDlgT').textContent=m?
     f.cat.innerHTML=l.map(c=>`<option>${c}</option>`).join('');f.cat.value=l.includes(cur)?cur:'其他材料'};
   delete $('#nameSel').dataset.other;delete $('#specSel').dataset.other;
   f.cat.onchange=()=>{const nm=f.name.value.trim();if(MAT_CATALOG.some(x=>x.name===nm&&x.cat!==f.cat.value)){f.name.value='';f.spec.value=''}au();lists();fill()};f.name.oninput=()=>{au();lists();fill()};lists();f.sys.onchange=()=>{f.sys.dataset.touched='1';drawCats();fill()};f.brand.oninput=()=>{delete f.brand.dataset.auto};delete f.brand.dataset.auto;for(const k of ['unit','alias']){f[k].oninput=()=>{delete f[k].dataset.auto;updLen()};delete f[k].dataset.auto}f.qty.oninput=updLen;f.len.oninput=()=>{delete f.len.dataset.auto;updLen()};delete f.len.dataset.auto;f.spec.addEventListener('input',updLen);delete f.sys.dataset.touched;
-  f.qty.value='';f.len.value=m&&m.len||'';$('#matMore').innerHTML='';$('#matMoreBox').hidden=!!m;$('#matQtyL').textContent=m?'再進場數量（加到已進場）':'進場數量';for(const k of ['name','spec','unit','alias','brand'])f[k].value=m?(m[k]??''):'';f.cat.value=m?catOf(m):'其他材料';
-  $('#matDel').hidden=!m;{const fb=FIXED_BRAND[f.cat.value];if(fb){f.brand.value=fb;f.brand.dataset.auto='1'}f.brand.readOnly=!!fb;drawCats(!!m);lists();syncBrand();drawMSys();updLen()}$('#matDlg').showModal()}
+  f.qty.value='';f.len.value=m&&m.len||'';$('#matMore').innerHTML='';$('#matMoreBox').hidden=!!m;$('#matQtyL').textContent=m?'再進場數量（加到已進場）':'進場數量';for(const k of ['name','spec','unit','alias','brand'])f[k].value=m?(m[k]??''):'';f.color.value=m&&m.color||'';f.cat.value=m?catOf(m):'其他材料';
+  $('#matDel').hidden=!m;{const fb=FIXED_BRAND[f.cat.value];if(fb){f.brand.value=fb;f.brand.dataset.auto='1'}f.brand.readOnly=!!fb;drawCats(!!m);lists();syncBrand();drawMSys();updLen();colorVis()}$('#matDlg').showModal()}
 $('#matAddRow').onclick=()=>{const f=$('#matForm'),rows=[...$('#matMore').children],last=rows[rows.length-1];
   const pv=last?{n:last.querySelector('.mn').value,u:last.querySelector('.mu').value,l:last.querySelector('.ml').value}:{n:f.name.value,u:f.unit.value,l:f.len.value};   // 預設沿用上一列品名、單位（常見：同管材不同管徑）
   const d=document.createElement('div');d.className='mrow';
@@ -2061,13 +2070,13 @@ $('#matForm').addEventListener('submit',async e=>{if(!e.submitter||e.submitter.v
   if(!f.name.value.trim()){e.preventDefault();toast('請先選擇或輸入品名');const b=$('#namePick');if(!b.hidden)b.querySelector('.cpbtn').click();else if(!$('#nameSel').hidden)$('#nameSel').focus();else f.name.focus();return}
   const same=(n,sp)=>!editMat&&matsOf(curProj).find(x=>NORM(x.name)===NORM(n)&&NORM(x.spec)===NORM(sp));   // 已有同名同規格就沿用，不重複建立
   const m=same(f.name.value.trim(),f.spec.value.trim())||editMat||{id:uid(),projectId:curProj,created:Date.now()};
-  Object.assign(m,{name:f.name.value.trim(),spec:f.spec.value.trim(),unit:f.unit.value.trim(),len:perPiece(f.unit.value,f.cat.value,f.name.value)&&num(f.len.value)>0?num(f.len.value):(m.len||null),alias:f.alias.value.trim(),cat:f.cat.value,sys:f.sys.value,brand:FIXED_BRAND[f.cat.value]||f.brand.value.trim()});
+  Object.assign(m,{name:f.name.value.trim(),spec:f.spec.value.trim(),unit:f.unit.value.trim(),len:perPiece(f.unit.value,f.cat.value,f.name.value)&&num(f.len.value)>0?num(f.len.value):(m.len||null),alias:f.alias.value.trim(),cat:f.cat.value,sys:f.sys.value,brand:FIXED_BRAND[f.cat.value]||f.brand.value.trim(),color:COLOR_CATS.includes(f.cat.value)?f.color.value:''});
   await save('materials',m);
   const lines=[],ln=(x,q)=>{if(q>0){const L=perPiece(x.unit,x.cat,x.name)&&num(x.len)>0?num(x.len):0;lines.push({matId:x.id,name:[x.name,x.spec].filter(Boolean).join(' '),qty:q,unit:x.unit||'',...(L?{len:L,m:Math.round(q*L*100)/100}:{})})}};ln(m,num(f.qty.value));
   let n=1;
   for(const d of editMat?[]:$('#matMore').children){const nm=d.querySelector('.mn').value.trim(),sp=d.querySelector('.ms').value.trim();if(!nm)continue;
     const c=MAT_CATALOG.find(x=>x.cat===m.cat&&x.name===nm&&(x.spec||'')===sp);
-    const x=same(nm,sp)||{id:uid(),projectId:curProj,created:Date.now(),cat:m.cat,sys:m.sys,brand:m.brand,name:nm,spec:sp,unit:d.querySelector('.mu').value.trim()||(c&&c.unit)||m.unit,alias:c?c.alias||'':(nm===m.name?m.alias:''),...(c?{ord:c.ord}:{})};
+    const x=same(nm,sp)||{id:uid(),projectId:curProj,created:Date.now(),cat:m.cat,sys:m.sys,brand:m.brand,color:m.color||'',name:nm,spec:sp,unit:d.querySelector('.mu').value.trim()||(c&&c.unit)||m.unit,alias:c?c.alias||'':(nm===m.name?m.alias:''),...(c?{ord:c.ord}:{})};
     {const L=num(d.querySelector('.ml').value);if(L>0&&perPiece(x.unit,x.cat,x.name)&&x.len!==L){x.len=L;if(x.updated)await save('materials',x)}}
     if(!x.updated)await save('materials',x);n++;ln(x,num(d.querySelector('.mq').value))}
   if(lines.length)await save('deliveries',{id:uid(),projectId:m.projectId,at:Date.now(),byName:me().name,supplier:m.brand||'',docNo:'',docDate:today(),manual:true,lines});
