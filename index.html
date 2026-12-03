@@ -999,7 +999,7 @@ function viewHome(){
       <button class="${curCat==='mat'?'on':''}" data-cat="mat"><span class="em"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 17 L24 10 L41 17 L24 24 Z" fill="#f3cf9a" stroke="#8a6141" stroke-width="2" stroke-linejoin="round"/><path d="M7 17 V36 L24 43 V24 Z" fill="#e2ac6c" stroke="#8a6141" stroke-width="2" stroke-linejoin="round"/><path d="M41 17 V36 L24 43 V24 Z" fill="#d79a55" stroke="#8a6141" stroke-width="2" stroke-linejoin="round"/><path d="M15.5 13.5 L32.5 20.5 V26" fill="none" stroke="#c98f5a" stroke-width="3"/><circle cx="11.0" cy="30" r="2" fill="#2b3a4a"/><circle cx="20.0" cy="30" r="2" fill="#2b3a4a"/><circle cx="7.5" cy="33.5" r="2" fill="#f7a8b8"/><circle cx="23.5" cy="33.5" r="2" fill="#f7a8b8"/><path d="M13.0 33.5 Q15.5 36 18.0 33.5" fill="none" stroke="#2b3a4a" stroke-width="1.9" stroke-linecap="round"/><path d="M41 6 l1.2 2.6 2.6 1.2 -2.6 1.2 -1.2 2.6 -1.2 -2.6 -2.6 -1.2 2.6 -1.2 Z" fill="#ffd25c"/></svg></span><span><b>材料進場</b><small class="num">${uninspOf(curProj).length?`未查驗 ${uninspOf(curProj).length} 筆`:arrivedOf(curProj).length?`已進場 ${arrivedOf(curProj).length} 項`:'尚無進場'}</small></span></button>
     </div></section>
     ${curCat==='mat'?`<section><p class="label">材料進場 · 作業</p><div class="bigs">
-      <button class="big" type="button" id="addIn"><b>新增進場</b><span>手動新增品項<br>或拍出貨單自動辨識</span></button>
+      <button class="big" type="button" id="addIn"><b>新增進場</b><span>挑選進場材料<br>填入進場數量</span></button>
       <button class="big" data-go="mat"><b>進場紀錄</b><span class="num">${delivsOf(curProj).length?`未查驗 ${uninspOf(curProj).length} 筆 · 已查驗 ${delivsOf(curProj).length-uninspOf(curProj).length} 筆`:'尚無進場'}</span></button>
     </div></section>
     ${failOf(curProj).length?`<section><p class="label" style="color:var(--ng)">監造查驗 · 不合格（${failOf(curProj).length}）</p><div class="list">${failOf(curProj).map(delivCard).join('')}</div></section>`:''}
@@ -1513,7 +1513,7 @@ function viewMat(){
     ${delivSection('u','進場紀錄 · 未查驗',dl.filter(d=>!d.inspected),dl.length?'全部已查驗':'尚無進場紀錄')}
     ${dl.some(d=>d.inspected)?delivSection('i','進場紀錄 · 已查驗',dl.filter(d=>d.inspected),''):''}`;
   const cm=isAdmin()?catalogMissing(curProj).length:0;
-  setBar(`<button class="btn nw" id="expMat"><span class="lg">📊 匯出 Excel</span><span class="sm">📊 Excel</span></button>${cm?`<button class="btn nw" id="impCat"><span class="lg">比照查驗 APP 建立（${cm}）</span><span class="sm">建立（${cm}）</span></button>`:''}<span class="grow"></span>${isAdmin()?'<button class="btn nw" id="addMat"><span class="lg">＋ 新增品項</span><span class="sm">＋ 品項</span></button>':''}<label class="btn primary nw" for="docIn"><span class="lg">📷 拍出貨單</span><span class="sm">📷 拍單</span></label>`);
+  setBar(`<button class="btn nw" id="expMat"><span class="lg">📊 匯出 Excel</span><span class="sm">📊 Excel</span></button>${cm?`<button class="btn nw" id="impCat"><span class="lg">比照查驗 APP 建立（${cm}）</span><span class="sm">建立（${cm}）</span></button>`:''}<span class="grow"></span>${isAdmin()?'<button class="btn nw" id="addMat"><span class="lg">＋ 新增品項</span><span class="sm">＋ 品項</span></button>':''}`);
   if($('#addMat'))$('#addMat').onclick=()=>openMat(null);
   $('#expMat').onclick=exportMatXlsx;
   if($('#impCat'))$('#impCat').onclick=importCatalog;
@@ -1892,7 +1892,7 @@ function viewMatItem(id){
         <div class="m">${(c.rows||[]).map(x=>`<span>${esc(c.grp==='other'?x.name+' '+(x.spec||''):sizeLabel(x.sub,x.size||'?'))}</span>`).join('')}<span>${esc(c.byName||'')}</span></div></button>`}).join('')||'<div class="empty">尚無自檢資料，按「＋ 新增自檢資料」開始。</div>'}</div></section>
     <section><p class="label">進場明細（${rows.length}）</p><div class="list">${rows.map(({d,l})=>`<button class="card" data-go="deliv/${d.id}"><div class="row"><span class="t grow num">+ ${fmtN(num(l.qty))} ${esc(l.unit||m.unit)}${lineM(l)?`（${mTxt(lineM(l))}）`:''}</span><span class="muted num">${fmtTs(d.at).slice(0,16)}</span></div><div class="m"><span>${esc(d.supplier||'')}</span>${d.docNo?`<span>單號 ${esc(d.docNo)}</span>`:''}<span>${esc(d.byName)}</span></div></button>`).join('')||'<div class="empty">尚無進場紀錄</div>'}</div></section>`;
   if($('#editMat'))$('#editMat').onclick=()=>openMat(m);
-  setBar(`<span class="grow"></span><label class="btn primary" for="docIn">📷 拍出貨單</label>`);
+  setBar('');
 }
 /* 同一張單合併的品項：各規格分行顯示，自檢表一起新增 */
 function viewMatGroup(ms,ids){const m=ms[0],nm=[...new Set(ms.map(x=>x.name))].join('／');
@@ -1909,7 +1909,7 @@ function viewMatGroup(ms,ids){const m=ms[0],nm=[...new Set(ms.map(x=>x.name))].j
         <div class="m">${(c.rows||[]).map(x=>`<span>${esc(c.grp==='other'?x.name+' '+(x.spec||''):sizeLabel(x.sub,x.size||'?'))}</span>`).join('')}<span>${esc(c.byName||'')}</span></div></button>`}).join('')||'<div class="empty">尚無自檢資料，按「＋ 新增自檢資料」會把以上規格一起加入同一張自檢表。</div>'}</div></section>
     <section><p class="label">進場明細（${rows.length}）</p><div class="list">${rows.map(({d,l})=>{const x=ms.find(y=>y.id===l.matId);return `<button class="card" data-go="deliv/${d.id}"><div class="row"><span class="t grow num">${esc(x.spec)}　+ ${fmtN(num(l.qty))} ${esc(l.unit||x.unit)}${lineM(l)?`（${mTxt(lineM(l))}）`:''}</span><span class="muted num">${fmtTs(d.at).slice(0,16)}</span></div><div class="m"><span>${esc(d.supplier||'')}</span>${d.docNo?`<span>單號 ${esc(d.docNo)}</span>`:''}<span>${esc(d.byName)}</span></div></button>`}).join('')||'<div class="empty">尚無進場紀錄</div>'}</div></section>`;
   $('#app').querySelectorAll('[data-editmat]').forEach(b=>b.onclick=e=>{e.stopPropagation();openMat(S.materials.find(x=>x.id===b.dataset.editmat))});
-  setBar(`<span class="grow"></span><label class="btn primary" for="docIn">📷 拍出貨單</label>`);
+  setBar('');
 }
 const canInsp=()=>isCollab()||isAdder();   // 新增者可送出查驗回報，但不能回復未查驗
 async function updateDeliv(d,fields){
@@ -1956,7 +1956,7 @@ let editMat=null;
 const COLOR_CATS=['PVC管','PVC另件'];
 function colorVis(){const f=$('#matForm');$('#colorBox').hidden=!COLOR_CATS.includes(f.cat.value)}
 $('#matForm').cat.addEventListener('change',colorVis);
-function openMat(m){editMat=m;const f=$('#matForm');$('#matDlgT').textContent=m?'編輯材料品項':'新增材料品項';
+function openMat(m,title){editMat=m;const f=$('#matForm');$('#matDlgT').textContent=title||(m?'編輯材料品項':'新增材料品項');
   f.cat.innerHTML=MAT_CATS.map(c=>`<option>${c}</option>`).join('');
   f.sys.value=m?matSys(m):'';delete $('#mSysBox').dataset.open;
   const au=()=>{if(f.sys.dataset.touched)return;const v=autoSys(f.name.value,f.cat.value);if(v)f.sys.value=v};const CAT_BRAND={'電線':'華新麗華','消防設備':'華鳳','EMT管':'鑫陽','PVC另件':'南亞'};
@@ -2358,8 +2358,8 @@ async function openBk(){
   try{const e=await navigator.storage.estimate();$('#bkStore').textContent=`已使用約 ${(e.usage/1048576).toFixed(1)} MB／可用約 ${Math.round((e.quota-e.usage)/1048576)} MB`}catch(e){$('#bkStore').textContent=''}
   $('#bkDlg').showModal()}
 $('#bkBtn').onclick=openBk;
-/* 首頁「新增進場」：先選拍出貨單或手動新增 */
-document.addEventListener('click',e=>{if(e.target.closest('#addIn'))$('#addInDlg').showModal()});
+/* 首頁「新增進場」 */
+document.addEventListener('click',e=>{if(e.target.closest('#addIn'))openMat(null,'新增進場')});   /* 新增進場：直接挑選進場材料 */
 $('#addInClose').onclick=()=>$('#addInDlg').close();$('#addInDoc').onclick=()=>$('#addInDlg').close();
 $('#addInManual').onclick=()=>{$('#addInDlg').close();openMat(null)};$('#bkClose').onclick=()=>$('#bkDlg').close();
 function drawTheme(){document.querySelectorAll('.themeSel').forEach(x=>x.value=LS.get('theme')||'')}
